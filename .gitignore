@@ -1,0 +1,7 @@
+.DS_Store
+# Build output (rebuilt by run.sh)
+Usage.app/Contents/MacOS/Usage
+# Icon generator outputs (see README → Regenerating the app icon)
+assets/icon/make_icon
+assets/icon/icon_1024.png
+assets/icon/icon.iconset/

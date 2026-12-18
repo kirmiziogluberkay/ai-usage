@@ -1,0 +1,32 @@
+# Usage (`ai-usage`)
+
+> Native macOS menu bar application written in single-file Swift (AppKit + WebKit) that monitors remaining Claude (5-hour, weekly, Limit Resets) and Gemini (Antigravity `agy` CLI, Gemini Web SSR, or Gemini CLI OAuth) quotas. Zero third-party dependencies, no Keychain prompts, and no telemetry of its own.
+
+Paths are relative to the repository root. Requires macOS 12.0+ and Xcode Command Line Tools (`swiftc`). Build and launch with `./run.sh`, which compiles `ai_usage.swift` into `Usage.app/Contents/MacOS/Usage` (ignored by git).
+
+## Guides
+
+- [README](README.md) — English overview, local build, sources, privacy model, and architecture table.
+- [Türkçe rehber](docs/guide-tr.md) — Turkish installation, controls, sources, and troubleshooting guide.
+- [Changelog](CHANGELOG.md) — version history from v0.1.0 onward.
+- [License](LICENSE) — MIT License.
+- [Visuals](docs/hero.png) · [Settings showcase](docs/settings.png) — README screenshots (taken from the running app).
+
+## Build & packaging
+
+- [Build & launch script](run.sh) — ensures `Usage.app/Contents/MacOS/` exists, compiles `ai_usage.swift`, restarts only `Usage.app`, and opens it.
+- [App bundle metadata](Usage.app/Contents/Info.plist) — macOS `LSUIElement = true` accessory app (`Usage`, `io.github.kirmiziogluberkay.aiusage`, min macOS 12.0).
+- [Icon generator](assets/icon/make_icon.swift) — programmatic Core Graphics generator for `icon_1024.png`; README shows how to turn it into `Usage.app/Contents/Resources/AppIcon.icns` with `sips` + `iconutil`.
+
+## Application architecture ([ai_usage.swift](ai_usage.swift))
+
+- **Models & constants**: `GeminiSource` (`.antigravity`, `.web`, `.cli`), `UsageData`, `LimitReset`.
+- **ClaudeService**: hidden `WKWebView` sharing `WKWebsiteDataStore.default()`; validates/URL-encodes `orgId`, picks the organization with the most capabilities, reads `/api/organizations/{id}/usage` (`utilization_precise` fallback `utilization`; reports "No limit data" instead of 0% when the account has none) and `?cedar_ember=1&skip_spend=1` grants.
+- **Host & auth helpers**: strict HTTPS host validation (`isTrustedHost`), sign-in host allowlist (`isAllowedAuthURL`) and top-level navigation policy (`authNavigationPolicy`) for sign-in windows and popups, Google auth cookie verification (`hasGoogleAuthCookie`).
+- **GeminiWebService**: loads `gemini.google.com/usage` and extracts SSR quota pools (`GXU_FIVE_HOURLY`, `GXU_WEEKLY`, 0.0–1.0 fraction scaled to 0–100%).
+- **GeminiCLIService**: read-only reader for `~/.gemini/oauth_creds.json`, queries `cloudcode-pa.googleapis.com/v1internal:loadCodeAssist` and `:retrieveUserQuota`, filters `gemini*` Pro/Flash buckets.
+- **AntigravityService**: locates `agy` binary (`/opt/homebrew/bin/agy`, `/usr/local/bin/agy`, `~/.local/bin/agy`), runs `agy usage --json` directly via `Process` (no shell, 15s timeout, overlap lock), parses only the `"Gemini Models"` group (`5h` & `weekly`).
+- **Custom views**: `RingView` (Core Graphics remaining-% ring), `GhostButton`, floating `UsagePanel`.
+- **Sign-in windows**: `PopupNavDelegate`, `LoginWindowController` (Claude, scoped cookie clear), `GeminiLoginWindowController` (`AccountChooser` → `gemini.google.com/usage` + cookie check).
+- **Settings**: `ColorBounds` (`colorForRemaining`), `savedGeminiSource()` (auto-detects `agy` on first run), 3-tab `SettingsWindowController` (`General`, `Claude`, `Gemini`).
+- **AppDelegate**: unified menu bar item (`C %XX  G %XX`), combined popup panel with neon headers and live 30s countdowns, polling timers (retry on network errors, sign-in prompt on expired session, paused during sleep), right-click menu with Sign out Claude / Sign out Gemini, and domain-scoped sign-out.
