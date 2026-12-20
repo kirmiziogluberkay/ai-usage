@@ -8,9 +8,11 @@
   <a href="llms.txt">Code map</a>
 </p>
 
-# Usage — Live Claude & Gemini Quota Monitor for the macOS Menu Bar
+# Usage — Claude, Gemini & ChatGPT (Codex) Quota Monitor for the macOS Menu Bar
 
-Keep your remaining **Claude** and **Gemini** quotas in sight without switching tabs. To save menu bar space, each platform is shown as a single letter—**`C`** for Claude and **`G`** for Gemini (`C %92  G %70`)—shifting color from neon green to yellow, orange and red as limits drop. Click once for a unified dark panel with 5-hour and weekly progress rings, live reset countdowns and available Claude limit resets.
+The menu bar shows each service’s logo and remaining quota. Click to see reset countdowns and available Claude limit resets.
+
+**ChatGPT · Codex** shows the first active quota in the menu bar and up to two windows in the panel. Usage reads the latest Codex quota event from recent local session logs in `~/.codex/sessions` (or `$CODEX_HOME/sessions`). The timestamp is the report time. Using Codex generates new reports. Expired windows disappear. No chat messages are sent anywhere by this integration. Disable it in **Settings → ChatGPT**.
 
 Usage is a single-file native macOS application built with **AppKit** and **WebKit**—zero external dependencies, zero prebuilt binaries, and no Keychain prompts. Sessions stay on your Mac; requests go straight from your Mac to Claude and Google, with no server in between.
 
@@ -40,7 +42,7 @@ chmod +x run.sh
 
 **Interact from the menu bar** · **Left-click** `C %XX  G %XX` to toggle the unified popup and trigger a fresh fetch. **Right-click** for **Refresh All**, **Sign out Claude**, **Sign out Gemini** (shown as **Sign in to Gemini** in Web mode until you sign in), **Settings…**, and **Quit**.
 
-**Tune colors and platforms** · Open **Settings…** for three focused tabs: **General** (refresh interval & remaining-% thresholds: green ≥ 70%, yellow ≥ 45%, orange ≥ 10%, red below), **Claude** (toggle Limit Resets cards, sign out), and **Gemini** (toggle visibility, pick source, Web sign-in/out). See the [Turkish guide](docs/guide-tr.md) for a step-by-step walkthrough in Turkish.
+**Tune colors and platforms** · Open **Settings…** for four tabs including **ChatGPT** (toggle visibility), **General** (refresh interval & remaining-% thresholds: green ≥ 70%, yellow ≥ 45%, orange ≥ 10%, red below), **Claude** (toggle Limit Resets cards, sign out), and **Gemini** (toggle visibility, pick source, Web sign-in/out). See the [Turkish guide](docs/guide-tr.md) for a step-by-step walkthrough in Turkish.
 
 <p align="center">
   <img src="docs/settings.png" width="760" alt="Usage Settings window showing the General, Claude, and Gemini tabs side by side." />
@@ -64,7 +66,7 @@ chmod +x run.sh
 | Gemini — Antigravity | Runs official `agy usage --json` directly via `Process` (no shell, 15s timeout, overlap guard) and reads the *Gemini Models* group. | [AntigravityService](ai_usage.swift) |
 | Gemini — Web | Reads SSR quota pools (`GXU_FIVE_HOURLY`, `GXU_WEEKLY`) from `gemini.google.com/usage` via `WKWebView`. | [GeminiWebService](ai_usage.swift) |
 | Gemini — CLI | Reads `~/.gemini/oauth_creds.json` (read-only) and queries `loadCodeAssist` + `retrieveUserQuota` for Gemini Pro/Flash buckets. | [GeminiCLIService](ai_usage.swift) |
-| Menu bar & panel | Core Graphics `RingView`, rounded floating `UsagePanel`, glowing neon headers, live countdown refresher. | [RingView](ai_usage.swift) · [AppDelegate](ai_usage.swift) |
+| Menu bar & panel | Compact text or Core Graphics rings, floating `UsagePanel`, live countdowns. | [QuotaView](ai_usage.swift) · [AppDelegate](ai_usage.swift) |
 | Sign-in & settings | Isolated OAuth login windows and the 3-tab `SettingsWindowController`. | [Login](ai_usage.swift) · [Settings](ai_usage.swift) |
 
 The [code map for AI agents and developers](llms.txt) provides a compact index of every component and build step.
@@ -78,6 +80,8 @@ Only non-sensitive UI preferences are stored under bundle identifier `io.github.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
+| `showQuotaRings` | `false` | Settings → General → Show quotas as rings instead of text (all services) |
+| `chatGPTEnabled` | `true` | Show ChatGPT and read local Codex quota reports |
 | `refreshInterval` | `60` | Polling interval in seconds (minimum `30`); polling pauses while the Mac sleeps |
 | `colorGreen` / `colorYellow` / `colorOrange` | `70` / `45` / `10` | Remaining-% thresholds for menu bar and rings |
 | `showClaudeResets` | `true` | Show Claude Limit Resets cards inside the popup |

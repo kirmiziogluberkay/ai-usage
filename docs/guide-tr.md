@@ -8,9 +8,9 @@
   <a href="../CHANGELOG.md">Changelog</a>
 </p>
 
-**Usage**, **Claude** ve **Gemini** kullanım limitlerini tarayıcı sekmesi açmadan macOS menü çubuğundan canlı olarak izlemeni sağlayan hafif, tek dosyalık native bir macOS uygulamasıdır.
+**Usage**, Claude, Gemini ve ChatGPT (Codex) için kalan kullanım yüzdelerini logoların yanında gösterir. Menü çubuğuna tıklayarak sıfırlanma sürelerini görebilirsin.
 
-Menü çubuğunda yer kaplamaması için her platform tek harfle gösterilir — **`C`** Claude, **`G`** Gemini içindir (`C %92  G %70`) ve yalnızca kalan yüzdeler görünür. Etikete tıkladığında açılan ortak panelde hem **Claude** hem **Gemini** için 5 saatlik ve haftalık ilerleme halkalarını, sıfırlanmaya kalan geri sayımları (`↺ 2h 10m`, `↺ 1d 21h`) ve varsa Claude **Limit Resets** haklarını tek bakışta görürsün.
+**ChatGPT · Codex** bölümü, `~/.codex/sessions` veya `$CODEX_HOME/sessions` içindeki son oturum kayıtlarından kota bilgisini okur. Menüde ilk geçerli kotayı, panelde iki kotaya kadar kalan yüzdeleri ve kayıt zamanını görürsün. Codex yeni kayıt oluşturdukça değerler güncellenir. Süresi dolan kotalar gizlenir. **Settings → ChatGPT** üzerinden bu özelliği kapatabilirsin.
 
 ---
 
@@ -53,6 +53,7 @@ chmod +x run.sh
 * **Sol tık (`C %XX  G %XX`):** Ortak **CLAUDE & GEMINI** pop-up panelini açar/kapatır ve verileri yeniler.
 * **Sağ tık:** **Refresh All**, **Sign out Claude**, **Sign out Gemini** (Web modunda giriş yapılmamışsa **Sign in to Gemini**), **Settings…** ve **Quit** menüsünü açar.
 * **Settings (3 sekme):**
+  * **Görünüm** — Kotalar varsayılan olarak metinle gösterilir. Tüm servislerde halka görünümü için **Settings → General → Show quotas as rings instead of text** seçeneğini işaretleyip **Save** düğmesine bas.
   * **General:** Yenileme aralığı (varsayılan 60 sn, en az 30 sn; Mac uyurken yenileme durur) ve kalan yüzdeye göre renk eşikleri (varsayılan: yeşil ≥ %70, sarı ≥ %45, turuncu ≥ %10, altı kırmızı).
   * **Claude:** Pop-up içinde **Limit Resets** kartlarını göster/gizle ve `Sign out Claude`.
   * **Gemini:** Menü çubuğu/panelde Gemini'yi aç/kapat, kaynak seçimi (`Antigravity` / `Gemini Web` / `Gemini CLI`) ve Web hesabı giriş/çıkış.

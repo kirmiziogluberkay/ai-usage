@@ -10,6 +10,26 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
+## [2.4.0] — 2026-12-20 · Seçilebilir kota görünümü (commit atılmadı)
+
+**Eklendi**
+- Ayarların General sekmesine tüm servisler için halka görünümünü açan ve tercihi kaydeden bir seçenek eklendi.
+
+**Değişti**
+- Claude, Gemini ve ChatGPT kotaları açılır panelde varsayılan olarak metinle gösteriliyor.
+
+## [2.3.1] — 2026-12-20 · Açılır panelde bölüm hizalaması (commit atılmadı)
+
+**Düzeltildi**
+- Gemini kota halkalarının ve güncelleme saatinin ChatGPT bilgileriyle üst üste gelmesi giderildi.
+
+## [2.3.0] — 2026-12-20 · ChatGPT hesabı için Codex kota takibi (commit atılmadı)
+
+**Eklendi**
+- Menü çubuğuna ChatGPT logosu ve kalan Codex kotası eklendi.
+- Ortak panelde yerel Codex kayıtlarından alınan kullanım yüzdeleri, sıfırlanma süreleri ve son kayıt zamanı gösteriliyor.
+- Ayarlardaki ChatGPT sekmesinden görünürlük ve yerel kayıt okuma kapatılabiliyor.
+
 ## [2.2.1] — 2026-12-18 · new bundle identifier, accurate screenshots and privacy wording
 
 **Changed**

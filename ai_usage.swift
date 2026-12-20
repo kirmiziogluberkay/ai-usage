@@ -776,9 +776,90 @@ class AntigravityService {
     }
 }
 
-// MARK: - Ring View
+// MARK: - ChatGPT plan limits reported by Codex
 
-class RingView: NSView {
+struct CodexSnapshot {
+    struct Window: Decodable {
+        let used_percent: Double
+        let window_minutes: Int
+        let resets_at: TimeInterval
+        var reset: Date { Date(timeIntervalSince1970: resets_at) }
+        var remaining: Double { max(0, min(100, 100 - used_percent)) }
+        var title: String {
+            switch window_minutes {
+            case 300: return "5 hours"
+            case 10080: return "Weekly"
+            case 43200: return "30 days"
+            default: return "\(window_minutes) min"
+            }
+        }
+    }
+
+    private struct Event: Decodable {
+        struct Payload: Decodable {
+            struct Limits: Decodable {
+                let limit_id: String?
+                let primary: Window?
+                let secondary: Window?
+            }
+            let type: String
+            let rate_limits: Limits?
+        }
+        let timestamp: String
+        let type: String
+        let payload: Payload
+    }
+
+    let date: Date
+    let windows: [Window]
+    var active: [Window] { windows.filter { $0.reset > Date() } }
+
+    // Limit disk reads to recent tails. Decode only quota events, never message bodies.
+    static func latest(in root: URL) -> CodexSnapshot? {
+        let key = URLResourceKey.contentModificationDateKey
+        guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [key],
+                                                        options: [.skipsHiddenFiles]) else { return nil }
+        var candidates: [(URL, Date)] = []
+        for case let file as URL in files where file.pathExtension == "jsonl" {
+            if let date = try? file.resourceValues(forKeys: [key]).contentModificationDate {
+                candidates.append((file, date))
+            }
+        }
+        let format = ISO8601DateFormatter()
+        format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let decoder = JSONDecoder()
+        var newest: CodexSnapshot?
+        for (file, modified) in candidates.sorted(by: { $0.1 > $1.1 }).prefix(10) {
+            if let newest, modified < newest.date { break }
+            guard let handle = try? FileHandle(forReadingFrom: file) else { continue }
+            defer { try? handle.close() }
+            guard let end = try? handle.seekToEnd() else { continue }
+            let size = min(end, 1024 * 1024)
+            do { try handle.seek(toOffset: end - size) } catch { continue }
+            guard let tail = try? handle.read(upToCount: Int(size)) else { continue }
+            for line in tail.split(separator: 10).reversed() {
+                guard line.range(of: Data("\"rate_limits\"".utf8)) != nil,
+                      let event = try? decoder.decode(Event.self, from: line),
+                      event.type == "event_msg", event.payload.type == "token_count",
+                      let limits = event.payload.rate_limits,
+                      limits.limit_id == nil || limits.limit_id == "codex",
+                      let date = format.date(from: event.timestamp) ?? ISO8601DateFormatter().date(from: event.timestamp)
+                else { continue }
+                if date > (newest?.date ?? .distantPast) {
+                    newest = CodexSnapshot(date: date, windows: [limits.primary, limits.secondary].compactMap { $0 })
+                }
+                break
+            }
+        }
+        return newest
+    }
+}
+
+// MARK: - Quota text and rings
+
+class QuotaView: NSView {
+    var showRing = false
+
     var progress: Double = 0  { didSet { needsDisplay = true } }
     var titleText: String = "" { didSet { needsDisplay = true } }
     var resetText: String = "" { didSet { needsDisplay = true } }
@@ -786,6 +867,27 @@ class RingView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+
+        if !showRing {
+            let title: String
+            switch titleText {
+            case "5-HOUR LIMIT": title = "5 hours"
+            case "WEEKLY LIMIT": title = "Weekly"
+            case "PRO QUOTA": title = "Pro"
+            case "FLASH QUOTA": title = "Flash"
+            default: title = titleText
+            }
+            var parts = [title]
+            if !subText.isEmpty {
+                parts.append(String(format: "%.0f%% left", progress))
+                if !resetText.isEmpty { parts.append(resetText) }
+            } else if !title.isEmpty {
+                parts.append("—")
+            }
+            centered(parts.joined(separator: "   ·   "), font: .systemFont(ofSize: 12, weight: .medium),
+                     color: subText.isEmpty ? .lightGray : colorForRemaining(progress), cx: bounds.midX, y: 2)
+            return
+        }
 
         let labelH: CGFloat = 34
         let diameter = min(bounds.width, bounds.height) - labelH - 8
@@ -1076,8 +1178,15 @@ class GeminiLoginWindowController: NSObject, WKNavigationDelegate, WKUIDelegate,
 
 // MARK: - Settings
 
+let kShowRings = "showQuotaRings"
 let kRefreshInterval  = "refreshInterval"
 let kShowClaudeResets = "showClaudeResets"
+let kChatGPTEnabled = "chatGPTEnabled"
+
+func savedChatGPTEnabled() -> Bool {
+    UserDefaults.standard.object(forKey: kChatGPTEnabled) as? Bool ?? true
+}
+
 let kGeminiEnabled    = "geminiEnabled"
 let kGeminiSource     = "geminiSourceV2"
 
@@ -1115,9 +1224,11 @@ func savedColorBounds() -> ColorBounds {
     return ColorBounds(green: get("colorGreen", 70), yellow: get("colorYellow", 45), orange: get("colorOrange", 10))
 }
 
-// MARK: - AI Model Vector Logos (Claude & Gemini)
+// MARK: - AI Model Vector Logos
 
 enum AILogo {
+    static let chatGPT = NSImage(named: "ChatGPT")
+
     /// Authentic Claude 12-ray organic starburst in warm terracotta/coral (#D97757)
     static func drawClaude(in rect: NSRect, alpha: CGFloat = 1.0) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
@@ -1232,6 +1343,8 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
     private var intervalField: NSTextField?
     private var boundFields: [NSTextField] = []
     private var showClaudeResetsCheckbox: NSButton?
+    private var ringsCheckbox: NSButton?
+    private var chatGPTCheckbox: NSButton?
     private var geminiEnabledCheckbox: NSButton?
     private var geminiSourcePopup: NSPopUpButton?
 
@@ -1244,6 +1357,7 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
         window?.delegate = nil
         window = nil
         intervalField = nil; boundFields = []
+        ringsCheckbox = nil; chatGPTCheckbox = nil
         showClaudeResetsCheckbox = nil
         geminiEnabledCheckbox = nil; geminiSourcePopup = nil
     }
@@ -1251,7 +1365,7 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(currentInterval: TimeInterval, geminiLoggedIn: Bool) {
         if let w = window { w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
 
-        let W: CGFloat = 360, H: CGFloat = 290
+        let W: CGFloat = 360, H: CGFloat = 322
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H),
                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = "Usage Settings"
@@ -1261,7 +1375,7 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
 
         let root = w.contentView!
 
-        // ── 3 tabs: General | Claude | Gemini ──
+        // ── General | Claude | Gemini | ChatGPT ──
         let tabView = NSTabView(frame: NSRect(x: 12, y: 48, width: W - 24, height: H - 58))
         root.addSubview(tabView)
 
@@ -1294,6 +1408,13 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
         unit.font = .systemFont(ofSize: 11); unit.textColor = .secondaryLabelColor
         unit.frame = NSRect(x: 230, y: gy - 1, width: 64, height: 18)
         gv.addSubview(unit)
+
+        gy -= 30
+        let rings = NSButton(checkboxWithTitle: "Show quotas as rings instead of text", target: nil, action: nil)
+        rings.state = UserDefaults.standard.bool(forKey: kShowRings) ? .on : .off
+        rings.frame = NSRect(x: 14, y: gy, width: innerW - 28, height: 20)
+        gv.addSubview(rings)
+        ringsCheckbox = rings
 
         gy -= 16
         let sep1 = NSBox(frame: NSRect(x: 14, y: gy, width: innerW - 28, height: 1))
@@ -1448,6 +1569,23 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
 
         tabView.addTabViewItem(geminiTab)
 
+        let chatTab = NSTabViewItem(identifier: "chatGPT")
+        chatTab.label = "ChatGPT"
+        let chatView = NSView(frame: mv.frame)
+        chatTab.view = chatView
+        let check = NSButton(checkboxWithTitle: "Show ChatGPT in menu bar & popup", target: nil, action: nil)
+        check.font = .systemFont(ofSize: 11)
+        check.state = savedChatGPTEnabled() ? .on : .off
+        check.frame = NSRect(x: 14, y: innerH - 34, width: innerW - 28, height: 20)
+        chatView.addSubview(check)
+        chatGPTCheckbox = check
+        let hint = NSTextField(wrappingLabelWithString: "Shows Codex limits for your ChatGPT plan from local Codex sessions. Use Codex to update the numbers. ChatGPT chat messages are counted separately.")
+        hint.font = .systemFont(ofSize: 11)
+        hint.textColor = .secondaryLabelColor
+        hint.frame = NSRect(x: 16, y: innerH - 130, width: innerW - 32, height: 84)
+        chatView.addSubview(hint)
+        tabView.addTabViewItem(chatTab)
+
         // ── Save button ──
         let saveBtn = NSButton(frame: NSRect(x: W - 90, y: 12, width: 76, height: 28))
         saveBtn.title = "Save"; saveBtn.bezelStyle = .rounded; saveBtn.keyEquivalent = "\r"
@@ -1483,6 +1621,8 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
         UserDefaults.standard.set(yl, forKey: "colorYellow")
         UserDefaults.standard.set(o,  forKey: "colorOrange")
         UserDefaults.standard.set(showClaudeResetsCheckbox?.state == .on, forKey: kShowClaudeResets)
+        UserDefaults.standard.set(ringsCheckbox?.state == .on, forKey: kShowRings)
+        UserDefaults.standard.set(chatGPTCheckbox?.state == .on, forKey: kChatGPTEnabled)
         UserDefaults.standard.set(geminiEnabledCheckbox?.state == .on,    forKey: kGeminiEnabled)
         let selectedSrc: GeminiSource
         switch geminiSourcePopup?.indexOfSelectedItem ?? 0 {
@@ -1501,6 +1641,73 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
 // MARK: - App Delegate
 
 class AppDelegate: NSObject, NSApplicationDelegate {
+    var showRings = UserDefaults.standard.bool(forKey: kShowRings)
+    var chatEnabled = savedChatGPTEnabled()
+    var chatTimer: Timer?
+    var chatSnapshot: CodexSnapshot?
+    var chatLoading = false
+    var chatRows: [QuotaView] = []
+    var chatDate: NSTextField?
+    var chatLimits: [CodexSnapshot.Window] {
+        chatSnapshot?.active ?? []
+    }
+
+    func startChatPolling() {
+        chatTimer?.invalidate()
+        guard chatEnabled else {
+            chatSnapshot = nil
+            renderStatusIcon()
+            return
+        }
+        fetchChatUsage()
+        chatTimer = Timer.scheduledTimer(withTimeInterval: refreshInterval, repeats: true) { [weak self] _ in
+            self?.fetchChatUsage()
+        }
+    }
+
+    func fetchChatUsage() {
+        guard chatEnabled, !chatLoading else { return }
+        chatLoading = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let home = ProcessInfo.processInfo.environment["CODEX_HOME"] ?? NSHomeDirectory() + "/.codex"
+            let snapshot = CodexSnapshot.latest(in: URL(fileURLWithPath: home).appendingPathComponent("sessions"))
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.chatLoading = false
+                guard self.chatEnabled else { return }
+                self.chatSnapshot = snapshot
+                self.updateChatPanel()
+                self.renderStatusIcon()
+            }
+        }
+    }
+
+    func updateChatPanel() {
+        let limits = chatLimits
+        let fmt = DateFormatter()
+        fmt.dateFormat = "dd MMM HH:mm"
+        chatDate?.stringValue = chatSnapshot.map { fmt.string(from: $0.date) } ?? ""
+        if limits.isEmpty { chatDate?.stringValue = "Use Codex to refresh" }
+        for (index, row) in chatRows.enumerated() {
+            row.isHidden = index > 0 && index >= limits.count
+            if showRings && index == 0 {
+                row.setFrameOrigin(NSPoint(x: limits.count < 2 ? (UsagePanel.W - row.frame.width) / 2 : 10, y: row.frame.minY))
+            }
+            if index < limits.count {
+                let limit = limits[index]
+                row.titleText = showRings ? limit.title.uppercased() : limit.title
+                row.progress = limit.remaining
+                row.subText = String(format: "%.0f%% used", limit.used_percent)
+                row.resetText = formattedResetCountdown(limit.reset)
+            } else {
+                row.titleText = "No quota data"
+                row.progress = 0
+                row.subText = ""
+                row.resetText = ""
+            }
+        }
+    }
+
     var statusItem: NSStatusItem!
     var panel: UsagePanel?
     var loginWC: LoginWindowController?
@@ -1514,10 +1721,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var eventMonitor: Any?
     var showClaudeResets: Bool = savedShowClaudeResets()
 
-    var fiveHourRing: RingView!
-    var sevenDayRing: RingView!
+    var fiveHourRing: QuotaView!
+    var sevenDayRing: QuotaView!
     var timeLabel: NSTextField!
-    var modeLabel: NSView!
 
     // Gemini service and panel components (inside the shared menu bar item and shared panel)
     var geminiLoginWC: GeminiLoginWindowController?
@@ -1529,8 +1735,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var geminiSource: GeminiSource = savedGeminiSource()
     var lastGeminiUsage: UsageData?
     var geminiLastError: String?
-    var geminiPrimaryRing: RingView?
-    var geminiSecondaryRing: RingView?
+    var geminiPrimaryRing: QuotaView?
+    var geminiSecondaryRing: QuotaView?
     var geminiTimeLabel: NSTextField?
     var geminiSourceBadge: NSTextField?
     var geminiActionBtn: GhostButton?
@@ -1538,6 +1744,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         setupStatusBar()
+        startChatPolling()
         setupGeminiIfNeeded()
         checkSession()
         observeSleep()
@@ -1551,6 +1758,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
+            self.chatTimer?.invalidate()
             self.claudeWasPolling = self.timer != nil
             self.geminiWasPolling = self.geminiTimer != nil
             self.timer?.invalidate(); self.timer = nil
@@ -1560,6 +1768,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // Give the network a moment to come back
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
                 guard let self else { return }
+                self.startChatPolling()
                 if self.claudeWasPolling { self.startPolling() }
                 if self.geminiWasPolling { self.startGeminiPolling() }
             }
@@ -1634,6 +1843,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         hourglassTimer?.invalidate()
         hourglassTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self else { return }
+            if self.chatEnabled { self.updateChatPanel() }
             if let u = self.lastUsage {
                 self.fiveHourRing?.resetText = self.formattedResetCountdown(u.fiveHourResetsAt)
                 self.sevenDayRing?.resetText = self.formattedResetCountdown(u.sevenDayResetsAt)
@@ -1670,6 +1880,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let cTint: NSColor? = cRem.map { colorForRemaining($0) }
         let cVal = cRem.map { String(format: "%%%.0f", $0) } ?? "%–"
 
+        let showChat = chatEnabled
+        let remaining = chatLimits.first?.remaining
+        let chatValue = remaining.map { String(format: "%%%.0f", $0) } ?? "%–"
+        let chatTint = remaining.map(colorForRemaining) ?? NSColor.labelColor
         let showGemini = geminiEnabled
         let gRem = showGemini ? lastGeminiUsage.map { max(0, min(100, 100 - $0.fiveHour)) } : nil
         let gTint: NSColor? = gRem.map { colorForRemaining($0) }
@@ -1691,6 +1905,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             totalW += groupGap + geminiIconSize + iconGap + ceil(gSize.width)
         }
 
+        if showChat {
+            totalW += groupGap + 19 + iconGap + ceil((chatValue as NSString).size(withAttributes: [.font: font]).width)
+        }
         let img = NSImage(size: NSSize(width: totalW, height: barH), flipped: false) { _ in
             var x = padX
             let cIconY = (barH - claudeIconSize) / 2.0
@@ -1720,6 +1937,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     .font: font,
                     .foregroundColor: gTint ?? NSColor.labelColor
                 ])
+                x += ceil(gSize.width)
+            }
+            if showChat {
+                x += groupGap
+                AILogo.chatGPT?.draw(in: NSRect(x: x, y: 2.5, width: 19, height: 19))
+                (chatValue as NSString).draw(at: NSPoint(x: x + 19 + iconGap, y: cTextY),
+                                            withAttributes: [.font: font, .foregroundColor: chatTint])
             }
             return true
         }
@@ -1753,6 +1977,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 lines.append("Gemini: \(err)")
             }
         }
+        if chatEnabled {
+            for limit in chatLimits {
+                lines.append("ChatGPT · Codex \(limit.title): \(Int(limit.remaining.rounded()))% left · Resets \(dayFmt.string(from: limit.reset))")
+            }
+            if chatLimits.isEmpty { lines.append("ChatGPT: Use Codex to refresh limits") }
+        }
         statusItem.button?.toolTip = lines.joined(separator: "\n")
     }
 
@@ -1781,6 +2011,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func refreshAllFromMenu() {
         fetchUsage()
+        fetchChatUsage()
         if geminiEnabled { fetchGeminiUsage() }
     }
     @objc func signOutClaudeFromMenu() { logout() }
@@ -1807,8 +2038,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if let err = geminiLastError { geminiTimeLabel?.stringValue = err }
             }
         }
+        updateChatPanel()
         positionAndShowPanel()
         fetchUsage()
+        fetchChatUsage()
         if geminiEnabled { fetchGeminiUsage() }
     }
 
@@ -2007,72 +2240,51 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func buildPanel() {
         let shown = showClaudeResets ? Array(resets.prefix(4)) : []
         let resetsH: CGFloat = shown.isEmpty ? 0 : CGFloat(30 + 32 * shown.count)
-        let geminiH: CGFloat = geminiEnabled ? 164 : 0
-        UsagePanel.H = 200 + resetsH + geminiH
+        let sectionH: CGFloat = showRings ? 168 : 82
+        let geminiH = geminiEnabled ? sectionH : 0
+        let chatH = chatEnabled ? sectionH : 0
+        let footerH: CGFloat = 38
+        UsagePanel.H = footerH + sectionH + resetsH + geminiH + chatH
 
         let p = UsagePanel()
         let v = p.contentView!
         let W = UsagePanel.W, H = UsagePanel.H
         let cream = NSColor(red: 0.96, green: 0.92, blue: 0.82, alpha: 1)
 
-        // ── CLAUDE SECTION ──
-        let claudeNeon = NSColor(red: 1.0, green: 0.75, blue: 0.15, alpha: 1)
-        let cLogoSize: CGFloat = 21.2
-        let cTitleW: CGFloat = 52
-        let cGroupW = cLogoSize + 5 + cTitleW
-        let cGroupX = (W - cGroupW) / 2
-        let cLogoView = NSImageView(frame: NSRect(x: cGroupX, y: H - 30.5, width: cLogoSize, height: cLogoSize))
-        cLogoView.image = AILogo.image(for: "claude", size: cLogoSize)
-        v.addSubview(cLogoView)
+        func section(top: CGFloat, title: String, image: NSImage?, first: String, second: String)
+            -> (QuotaView, QuotaView, NSTextField) {
+            if top < H { v.addSubview(line(x: 20, y: top, w: W - 40)) }
+            let icon = NSImageView(frame: NSRect(x: 20, y: top - 28, width: 20, height: 20))
+            icon.image = image
+            v.addSubview(icon)
+            let header = lbl(title, size: 13, weight: .semibold, color: cream)
+            header.frame = NSRect(x: 45, y: top - 28, width: 129, height: 18)
+            v.addSubview(header)
+            let time = lbl("—", size: 10, color: .lightGray)
+            time.frame = NSRect(x: 175, y: top - 27, width: W - 195, height: 16)
+            time.alignment = .right
+            time.lineBreakMode = .byTruncatingTail
+            v.addSubview(time)
 
-        let header = lbl("CLAUDE", size: 11, weight: .bold, color: claudeNeon)
-        header.frame = NSRect(x: cGroupX + cLogoSize + 5, y: H - 29, width: cTitleW + 6, height: 18)
-        header.alignment = .left
-        header.wantsLayer = true
-        header.layer?.shadowColor = claudeNeon.cgColor
-        header.layer?.shadowOpacity = 0.85
-        header.layer?.shadowRadius = 4
-        header.layer?.shadowOffset = .zero
-        v.addSubview(header)
+            func quota(_ name: String, right: Bool) -> QuotaView {
+                let frame = showRings
+                    ? NSRect(x: right ? W - 140 : 10, y: top - sectionH + 2, width: 130, height: 130)
+                    : NSRect(x: 14, y: top - (right ? 72 : 52), width: W - 28, height: 19)
+                let view = QuotaView(frame: frame)
+                view.showRing = showRings
+                view.titleText = name
+                v.addSubview(view)
+                return view
+            }
+            return (quota(first, right: false), quota(second, right: true), time)
+        }
 
-        let badgeLbl = NSTextField(labelWithString: "REMAINING")
-        badgeLbl.font = .systemFont(ofSize: 7, weight: .semibold)
-        badgeLbl.textColor = NSColor(red: 0.58, green: 0.45, blue: 1.0, alpha: 1)
-        badgeLbl.frame = NSRect(x: W - 68, y: H - 27, width: 62, height: 14)
-        badgeLbl.alignment = .right
-        badgeLbl.isBezeled = false; badgeLbl.isEditable = false; badgeLbl.backgroundColor = .clear
-        badgeLbl.isHidden = true
-        v.addSubview(badgeLbl)
-        modeLabel = badgeLbl
-
-        v.addSubview(line(x: 20, y: H - 34, w: W - 40))
-
-        let ringW: CGFloat = 130, ringH: CGFloat = 130
-        let claudeRingY = H - 34 - ringH - 4
-
-        fiveHourRing = RingView(frame: NSRect(x: 4, y: claudeRingY, width: ringW, height: ringH))
-        fiveHourRing.titleText = "5-HOUR LIMIT"
-        v.addSubview(fiveHourRing)
-
-        sevenDayRing = RingView(frame: NSRect(x: W - ringW - 4, y: claudeRingY, width: ringW, height: ringH))
-        sevenDayRing.titleText = "WEEKLY LIMIT"
-        v.addSubview(sevenDayRing)
-
-        let centerX = W / 2
-        let claudeMidY = claudeRingY + ringH / 2
-
-        let updatedCaption = lbl("UPDATED", size: 7, weight: .semibold, color: cream)
-        updatedCaption.frame = NSRect(x: centerX - 46, y: claudeMidY + 4, width: 92, height: 11)
-        updatedCaption.alignment = .center
-        v.addSubview(updatedCaption)
-
-        timeLabel = lbl("—", size: 11, weight: .medium, color: cream)
-        timeLabel.frame = NSRect(x: centerX - 46, y: claudeMidY - 12, width: 92, height: 16)
-        timeLabel.alignment = .center
-        v.addSubview(timeLabel)
+        (fiveHourRing, sevenDayRing, timeLabel) = section(
+            top: H, title: "Claude", image: AILogo.image(for: "claude", size: 20),
+            first: "5-HOUR LIMIT", second: "WEEKLY LIMIT")
 
         // ── CLAUDE LIMIT RESETS ──
-        let resetsBaseY: CGFloat = 44 + geminiH
+        let resetsBaseY = footerH + 6 + geminiH + chatH
         if !shown.isEmpty {
             let n = CGFloat(shown.count)
             let hdrY = resetsBaseY + 32 * n + 4
@@ -2109,64 +2321,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        // ── GEMINI SECTION ──
         if geminiEnabled {
-            let gemTopY: CGFloat = 38 + geminiH
-            v.addSubview(line(x: 20, y: gemTopY - 2, w: W - 40))
-
-            let geminiNeon = NSColor(red: 0.10, green: 0.96, blue: 1.0, alpha: 1)
-            let gLogoSize: CGFloat = 23.5
-            let gTitleW: CGFloat = 48
-            let gGroupW = gLogoSize + 5 + gTitleW
-            let gGroupX = (W - gGroupW) / 2
-            let gLogoView = NSImageView(frame: NSRect(x: gGroupX, y: gemTopY - 28.2, width: gLogoSize, height: gLogoSize))
-            gLogoView.image = AILogo.image(for: "gemini", size: gLogoSize)
-            v.addSubview(gLogoView)
-
-            let gHeader = lbl("GEMINI", size: 11, weight: .bold, color: geminiNeon)
-            gHeader.frame = NSRect(x: gGroupX + gLogoSize + 5, y: gemTopY - 25, width: gTitleW + 6, height: 18)
-            gHeader.alignment = .left
-            gHeader.wantsLayer = true
-            gHeader.layer?.shadowColor = geminiNeon.cgColor
-            gHeader.layer?.shadowOpacity = 0.85
-            gHeader.layer?.shadowRadius = 4
-            gHeader.layer?.shadowOffset = .zero
-            v.addSubview(gHeader)
-
-            let gBadge = lbl(geminiSource.badge, size: 7, weight: .semibold,
-                             color: NSColor(red: 0.20, green: 0.80, blue: 1.00, alpha: 1))
-            gBadge.frame = NSRect(x: W - 68, y: gemTopY - 23, width: 54, height: 14)
-            gBadge.alignment = .right
-            v.addSubview(gBadge)
-            geminiSourceBadge = gBadge
-
-            let gemRingY: CGFloat = 42
-            let pRing = RingView(frame: NSRect(x: 4, y: gemRingY, width: ringW, height: ringH))
-            pRing.titleText = geminiSource == .cli ? "PRO QUOTA" : "5-HOUR LIMIT"
-            v.addSubview(pRing)
-            geminiPrimaryRing = pRing
-
-            let sRing = RingView(frame: NSRect(x: W - ringW - 4, y: gemRingY, width: ringW, height: ringH))
-            sRing.titleText = geminiSource == .cli ? "FLASH QUOTA" : "WEEKLY LIMIT"
-            v.addSubview(sRing)
-            geminiSecondaryRing = sRing
-
-            let gemMidY = gemRingY + ringH / 2
-            let gUpCap = lbl("UPDATED", size: 7, weight: .semibold, color: cream)
-            gUpCap.frame = NSRect(x: centerX - 46, y: gemMidY + 4, width: 92, height: 11)
-            gUpCap.alignment = .center
-            v.addSubview(gUpCap)
-
-            let gTime = lbl("—", size: 10, weight: .medium, color: cream)
-            gTime.frame = NSRect(x: centerX - 48, y: gemMidY - 12, width: 96, height: 16)
-            gTime.alignment = .center
-            v.addSubview(gTime)
-            geminiTimeLabel = gTime
+            let cli = geminiSource == .cli
+            (geminiPrimaryRing, geminiSecondaryRing, geminiTimeLabel) = section(
+                top: footerH + chatH + geminiH, title: "Gemini", image: AILogo.image(for: "gemini", size: 20),
+                first: cli ? "PRO QUOTA" : "5-HOUR LIMIT", second: cli ? "FLASH QUOTA" : "WEEKLY LIMIT")
+            let badge = lbl(geminiSource.badge, size: 9, weight: .semibold, color: .lightGray)
+            badge.frame = NSRect(x: 105, y: footerH + chatH + geminiH - 26, width: 54, height: 14)
+            v.addSubview(badge)
+            geminiSourceBadge = badge
         } else {
             geminiPrimaryRing = nil
             geminiSecondaryRing = nil
             geminiTimeLabel = nil
             geminiSourceBadge = nil
+        }
+
+        chatRows.removeAll()
+        chatDate = nil
+        if chatEnabled {
+            let (primary, secondary, date) = section(
+                top: footerH + chatH, title: "ChatGPT · Codex", image: AILogo.chatGPT,
+                first: "", second: "")
+            date.toolTip = "Last Codex quota report"
+            chatDate = date
+            chatRows = [primary, secondary]
+            updateChatPanel()
         }
 
         // ── FOOTER ──
@@ -2220,6 +2400,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWC?.onSave = { [weak self] secs in
             guard let self else { return }
             self.refreshInterval = secs
+            let prevRings = self.showRings
+            self.showRings = UserDefaults.standard.bool(forKey: kShowRings)
+            let prevChat = self.chatEnabled
+            self.chatEnabled = savedChatGPTEnabled()
+            self.startChatPolling()
             let prevShowResets = self.showClaudeResets
             let prevEnabled = self.geminiEnabled
             let prevSource = self.geminiSource
@@ -2230,7 +2415,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if let u = self.lastUsage { self.updateUI(u) }
             self.startPolling()
 
-            if prevEnabled != self.geminiEnabled || prevSource != self.geminiSource || prevShowResets != self.showClaudeResets {
+            if prevRings != self.showRings || prevChat != self.chatEnabled || prevEnabled != self.geminiEnabled || prevSource != self.geminiSource || prevShowResets != self.showClaudeResets {
                 if prevEnabled != self.geminiEnabled || prevSource != self.geminiSource {
                     self.lastGeminiUsage = nil
                     self.geminiLastError = nil
@@ -2320,7 +2505,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let dayFmt = DateFormatter(); dayFmt.dateFormat = "EEE HH:mm"
         sevenDayRing?.resetText    = formattedResetCountdown(u.sevenDayResetsAt)
         timeLabel?.stringValue  = fmt.string(from: Date())
-        modeLabel?.isHidden = false
         renderStatusIcon(u.fiveHour)
 
         // Tooltips
