@@ -10,6 +10,23 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
+## [2.4.2] — 2026-12-20 · reset countdowns 10% larger (no commit)
+
+**Changed**
+- Reset countdowns under the rings in the popup panel are 10% larger (9.75 pt → 10.75 pt).
+
+---
+
+## [2.4.1] — 2026-12-20 · larger reset countdowns, menu bar click closes the panel (no commit)
+
+**Changed**
+- Reset countdowns under the rings in the popup panel use a 30% larger font (7.5 pt → 9.75 pt).
+
+**Fixed**
+- Clicking the menu bar item while the panel is open now closes it. Before, the outside-click monitor closed the panel on mouse down and the same click reopened it.
+
+---
+
 ## [2.4.0] — 2026-12-20 · Seçilebilir kota görünümü (commit atılmadı)
 
 **Eklendi**

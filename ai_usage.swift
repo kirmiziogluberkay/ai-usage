@@ -934,8 +934,8 @@ class QuotaView: NSView {
 
         // Reset
         if !resetText.isEmpty {
-            centered(resetText, font: .systemFont(ofSize: 7.5, weight: .bold),
-                     color: NSColor(red: 1.0, green: 0.30, blue: 0.30, alpha: 1), cx: cx, y: 6)
+            centered(resetText, font: .systemFont(ofSize: 10.75, weight: .bold),
+                     color: NSColor(red: 1.0, green: 0.30, blue: 0.30, alpha: 1), cx: cx, y: 4)
         }
     }
 
@@ -2057,6 +2057,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func installDismissMonitor() {
         if let m = eventMonitor { NSEvent.removeMonitor(m); eventMonitor = nil }
         eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            // A click on our own menu bar item is handled by togglePanel(); closing here
+            // would make that click reopen the panel.
+            if let btn = self?.statusItem.button, let win = btn.window,
+               win.convertToScreen(btn.convert(btn.bounds, to: nil)).contains(NSEvent.mouseLocation) { return }
             self?.dismissPanel()
         }
     }
