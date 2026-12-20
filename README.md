@@ -1,4 +1,4 @@
-![Usage — macOS menu bar showing C %79 and G %100 above the unified Claude & Gemini quota popup panel.](docs/hero.png)
+![Usage — macOS menu bar showing the Claude, Gemini and ChatGPT logos with remaining percentages above the unified quota popup panel.](docs/hero.png)
 
 <p align="center">
   <a href="#run-locally">Run locally</a> &nbsp; · &nbsp;
@@ -45,7 +45,7 @@ chmod +x run.sh
 **Tune colors and platforms** · Open **Settings…** for four tabs including **ChatGPT** (toggle visibility), **General** (refresh interval & remaining-% thresholds: green ≥ 70%, yellow ≥ 45%, orange ≥ 10%, red below), **Claude** (toggle Limit Resets cards, sign out), and **Gemini** (toggle visibility, pick source, Web sign-in/out). See the [Turkish guide](docs/guide-tr.md) for a step-by-step walkthrough in Turkish.
 
 <p align="center">
-  <img src="docs/settings.png" width="760" alt="Usage Settings window showing the General, Claude, and Gemini tabs side by side." />
+  <img src="docs/settings.png" width="900" alt="Usage Settings window showing the General, Claude, Gemini, and ChatGPT tabs side by side." />
   <br />
   <sub>Three-tab Settings: shared color thresholds, Claude display options, and Gemini source picker.</sub>
 </p>
@@ -116,7 +116,7 @@ The generated files (`make_icon`, `icon_1024.png`, `icon.iconset/`) are ignored 
 
 ## Disclaimer
 
-This is an **unofficial, independent open-source project** and is not affiliated with, endorsed by, or sponsored by Anthropic or Google. Claude web usage and Gemini Web usage rely on undocumented internal web endpoints that may change at any time. Use at your own discretion.
+This is an **unofficial, independent open-source project** and is not affiliated with, endorsed by, or sponsored by Anthropic, Google, or OpenAI. Claude, Gemini, ChatGPT, and Codex are trademarks of their respective owners, and their logos are shown only to identify each service. Claude web usage and Gemini Web usage rely on undocumented internal web endpoints, and the ChatGPT section relies on the format of local Codex session logs; any of these may change at any time. Use at your own discretion.
 
 ## License
 

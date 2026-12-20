@@ -10,6 +10,18 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
+## [2.4.3] — 2026-12-21 · OpenAI in the disclaimer, updated screenshots (no commit)
+
+**Changed**
+- `docs/hero.png` rebuilt from the running app: logo menu bar item, the ChatGPT · Codex section, and the larger reset countdowns.
+- `docs/settings.png` retaken with all four tabs (General, Claude, Gemini, ChatGPT), including the rings option.
+- Image alt texts in the README and Turkish guide name ChatGPT and the fourth tab.
+
+**Fixed**
+- The README disclaimer and the Turkish guide now say the project is not affiliated with OpenAI either, that the logos only identify each service, and that the ChatGPT section depends on the local Codex log format.
+
+---
+
 ## [2.4.2] — 2026-12-20 · reset countdowns 10% larger (no commit)
 
 **Changed**

@@ -1,4 +1,4 @@
-![Usage — menü çubuğu ve Claude & Gemini ortak pop-up paneli.](hero.png)
+![Usage — menü çubuğu ve Claude, Gemini & ChatGPT ortak pop-up paneli.](hero.png)
 
 # Usage — Türkçe Rehber
 
@@ -59,7 +59,7 @@ chmod +x run.sh
   * **Gemini:** Menü çubuğu/panelde Gemini'yi aç/kapat, kaynak seçimi (`Antigravity` / `Gemini Web` / `Gemini CLI`) ve Web hesabı giriş/çıkış.
 
 <p align="center">
-  <img src="settings.png" width="760" alt="Usage Settings penceresi: General, Claude ve Gemini sekmeleri." />
+  <img src="settings.png" width="900" alt="Usage Settings penceresi: General, Claude, Gemini ve ChatGPT sekmeleri." />
   <br />
   <sub>3 sekmeli Ayarlar penceresi: ortak renk eşikleri, Claude seçenekleri ve Gemini kaynak seçimi.</sub>
 </p>
@@ -79,4 +79,5 @@ chmod +x run.sh
 * **`C %–` ve "No limit data: check account" görünüyor:** Planı olmayan bir hesapla giriş yapılmış (örneğin Google başka bir hesapla devam etmiş). Sağ tık → **Sign out Claude** ile çıkıp ücretli planının bağlı olduğu hesapla giriş yap.
 * **"Offline" veya "Retrying" görünüyor:** claude.ai'ye ulaşılamadı ya da hata cevabı geldi; uygulama oturumu kapatmadan normal yenileme aralığında tekrar dener.
 * **`agy CLI not found` yazıyor:** [Antigravity CLI](https://antigravity.google) kurulu değilse **Settings → Gemini → Source** içinden **Gemini Web** seçeneğine geçebilirsin.
-* **Resmi olmayan API uyarısı:** Claude ve Gemini Web uç noktaları resmi/dokümante edilmiş API'ler değildir; Anthropic veya Google web arayüzünü değiştirirse geçici olarak güncellenmesi gerekebilir.
+* **Resmi olmayan API uyarısı:** Claude ve Gemini Web uç noktaları resmi/dokümante edilmiş API'ler değildir; ChatGPT bölümü de yerel Codex oturum kayıtlarının biçimine dayanır. Anthropic, Google veya OpenAI bunları değiştirirse uygulamanın güncellenmesi gerekebilir.
+* **Bağımsız proje:** Usage resmi olmayan, bağımsız bir projedir; Anthropic, Google veya OpenAI ile bağlantılı değildir. Logolar yalnızca servisleri tanıtmak için gösterilir.
