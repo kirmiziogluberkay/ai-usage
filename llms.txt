@@ -1,6 +1,6 @@
 # Usage (`ai-usage`)
 
-> Native macOS menu bar application written in single-file Swift (AppKit + WebKit) that monitors remaining Claude (5-hour, weekly, Limit Resets) ChatGPT (CodexSnapshot reads local Codex session quota events), and Gemini (Antigravity `agy` CLI, Gemini Web SSR, or Gemini CLI OAuth) quotas. Zero third-party dependencies, no Keychain prompts, and no telemetry of its own.
+> Native macOS menu bar application written in single-file Swift (AppKit + WebKit) that monitors remaining Claude (5-hour, weekly, Limit Resets), ChatGPT (CodexSnapshot reads local Codex session quota events), and Gemini (Antigravity `agy` CLI, Gemini Web SSR, or Gemini CLI OAuth) quotas. Zero third-party dependencies, no Keychain prompts, and no telemetry of its own.
 
 Paths are relative to the repository root. Requires macOS 12.0+ and Xcode Command Line Tools (`swiftc`). Build and launch with `./run.sh`, which compiles `ai_usage.swift` into `Usage.app/Contents/MacOS/Usage` (ignored by git).
 
@@ -26,7 +26,8 @@ Paths are relative to the repository root. Requires macOS 12.0+ and Xcode Comman
 - **GeminiWebService**: loads `gemini.google.com/usage` and extracts SSR quota pools (`GXU_FIVE_HOURLY`, `GXU_WEEKLY`, 0.0–1.0 fraction scaled to 0–100%).
 - **GeminiCLIService**: read-only reader for `~/.gemini/oauth_creds.json`, queries `cloudcode-pa.googleapis.com/v1internal:loadCodeAssist` and `:retrieveUserQuota`, filters `gemini*` Pro/Flash buckets.
 - **AntigravityService**: locates `agy` binary (`/opt/homebrew/bin/agy`, `/usr/local/bin/agy`, `~/.local/bin/agy`), runs `agy usage --json` directly via `Process` (no shell, 15s timeout, overlap lock), parses only the `"Gemini Models"` group (`5h` & `weekly`).
+- **CodexSnapshot**: scans `$CODEX_HOME/sessions` or `~/.codex/sessions` for `*.jsonl`, reads the last 1 MB of up to 10 newest files, decodes only `token_count` events with `rate_limits` (`limit_id` nil or `codex`), never message bodies; no network.
 - **Custom views**: `QuotaView` (compact text by default, optional remaining-% rings via `showQuotaRings`), `GhostButton`, floating `UsagePanel`.
 - **Sign-in windows**: `PopupNavDelegate`, `LoginWindowController` (Claude, scoped cookie clear), `GeminiLoginWindowController` (`AccountChooser` → `gemini.google.com/usage` + cookie check).
 - **Settings**: `ColorBounds` (`colorForRemaining`), `savedGeminiSource()` (auto-detects `agy` on first run), 4-tab `SettingsWindowController` (`General`, `Claude`, `Gemini`, `ChatGPT`).
-- **AppDelegate**: unified menu bar item (`C %XX  G %XX`), combined popup panel with neon headers and live 30s countdowns, polling timers (retry on network errors, sign-in prompt on expired session, paused during sleep), right-click menu with Sign out Claude / Sign out Gemini, and domain-scoped sign-out.
+- **AppDelegate**: unified menu bar item (Claude, Gemini and ChatGPT logos with `%XX`), combined popup panel with logo headers and live 30s countdowns that a second menu bar click closes, polling timers (retry on network errors, sign-in prompt on expired session, paused during sleep), right-click menu with Sign out Claude / Sign out Gemini, and domain-scoped sign-out.

@@ -41,27 +41,29 @@ chmod +x run.sh
 
 | Kaynak | Gösterdiği veriler | Kimlik doğrulama | Panel etiketi |
 | --- | --- | --- | :---: |
-| **Claude** | 5 saatlik ve haftalık kalan %, geri sayım, Limit Resets (`Full` / `Fable`) | Gömülü `WKWebView` oturumu | `REMAINING` |
+| **Claude** | 5 saatlik ve haftalık kalan %, geri sayım, Limit Resets (`Full` / `Fable`) | Gömülü `WKWebView` oturumu | — |
 | **Antigravity (`agy` CLI)** | *Gemini Models* 5 saatlik ve haftalık kalan % + geri sayım | Resmi `agy usage --json` komutu | `AGY` |
 | **Gemini Web** | `gemini.google.com/usage` 5 saatlik ve haftalık kalan % + geri sayım | Gömülü `WKWebView` Google oturumu | `WEB` |
 | **Gemini CLI** | `~/.gemini/oauth_creds.json` üzerinden Pro & Flash kotaları | Salt-okunur yerel OAuth token | `CLI` |
+| **ChatGPT · Codex** | `~/.codex/sessions` içindeki son Codex kaydından en fazla iki plan kotası (5 saatlik, haftalık) + geri sayım | Yok: yalnızca yerel Codex kayıtlarını okur | — |
 
 ---
 
 ## Kontroller ve Ayarlar
 
-* **Sol tık (`C %XX  G %XX`):** Ortak **CLAUDE & GEMINI** pop-up panelini açar/kapatır ve verileri yeniler.
+* **Sol tık (logolar ve kalan yüzdeler):** Claude, Gemini ve ChatGPT'nin ortak panelini açar ve verileri yeniler. Tekrar tıklayınca ya da panelin dışına tıklayınca panel kapanır.
 * **Sağ tık:** **Refresh All**, **Sign out Claude**, **Sign out Gemini** (Web modunda giriş yapılmamışsa **Sign in to Gemini**), **Settings…** ve **Quit** menüsünü açar.
-* **Settings (3 sekme):**
+* **Settings (4 sekme):**
   * **Görünüm** — Kotalar varsayılan olarak metinle gösterilir. Tüm servislerde halka görünümü için **Settings → General → Show quotas as rings instead of text** seçeneğini işaretleyip **Save** düğmesine bas.
   * **General:** Yenileme aralığı (varsayılan 60 sn, en az 30 sn; Mac uyurken yenileme durur) ve kalan yüzdeye göre renk eşikleri (varsayılan: yeşil ≥ %70, sarı ≥ %45, turuncu ≥ %10, altı kırmızı).
   * **Claude:** Pop-up içinde **Limit Resets** kartlarını göster/gizle ve `Sign out Claude`.
   * **Gemini:** Menü çubuğu/panelde Gemini'yi aç/kapat, kaynak seçimi (`Antigravity` / `Gemini Web` / `Gemini CLI`) ve Web hesabı giriş/çıkış.
+  * **ChatGPT:** Menü çubuğu/panelde ChatGPT · Codex bölümünü aç/kapat.
 
 <p align="center">
   <img src="settings.png" width="900" alt="Usage Settings penceresi: General, Claude, Gemini ve ChatGPT sekmeleri." />
   <br />
-  <sub>3 sekmeli Ayarlar penceresi: ortak renk eşikleri, Claude seçenekleri ve Gemini kaynak seçimi.</sub>
+  <sub>4 sekmeli Ayarlar penceresi: yenileme, görünüm ve renk eşikleri, Claude seçenekleri, Gemini kaynak seçimi ve ChatGPT anahtarı.</sub>
 </p>
 
 ---
@@ -70,14 +72,16 @@ chmod +x run.sh
 
 * **Arada sunucu yok:** Uygulamanın kendi analitiği, telemetrisi veya sunucusu yoktur. Kota istekleri doğrudan kendi Mac'inden `claude.ai`, `gemini.google.com`, `cloudcode-pa.googleapis.com` adreslerine veya yerel `agy` CLI'sine (o da Google'a bağlanır) gider. Giriş pencereleri sağlayıcıların giriş sayfalarını açar. WebKit içinde açılan sayfalar (claude.ai, Gemini, giriş sayfaları) tarayıcıdaki gibi kendi betiklerini çalıştırır.
 * **Şifre/Keychain istemez:** Uygulama şifre istemez, saklamaz ve Keychain şifresi sormaz. Web oturumları, Safari'de olduğu gibi WebKit tarafından uygulamanın kendi veri deposunda (`~/Library/WebKit/io.github.kirmiziogluberkay.aiusage` ve `~/Library/HTTPStorages/io.github.kirmiziogluberkay.aiusage.binarycookies`) tutulur. Gemini CLI token'ı yalnızca okunur, yazılmaz.
+* **Codex yalnızca yerelden okunur:** ChatGPT bölümü son `~/.codex/sessions/*.jsonl` dosyalarının sonundaki kota kayıtlarını okur; mesaj metinlerini okumaz, Codex giriş bilgilerine dokunmaz ve ağa bağlanmaz.
 * **Ayrıştırılmış çıkış:** Claude'dan çıkış yapmak yalnızca `claude.ai` verilerini, Gemini'den çıkış yapmak yalnızca Google/Gemini verilerini temizler.
 
 ---
 
 ## Sık karşılaşılan durumlar
 
-* **`C %–` ve "No limit data: check account" görünüyor:** Planı olmayan bir hesapla giriş yapılmış (örneğin Google başka bir hesapla devam etmiş). Sağ tık → **Sign out Claude** ile çıkıp ücretli planının bağlı olduğu hesapla giriş yap.
+* **Claude'da `%–` ve "No limit data: check account" görünüyor:** Planı olmayan bir hesapla giriş yapılmış (örneğin Google başka bir hesapla devam etmiş). Sağ tık → **Sign out Claude** ile çıkıp ücretli planının bağlı olduğu hesapla giriş yap.
 * **"Offline" veya "Retrying" görünüyor:** claude.ai'ye ulaşılamadı ya da hata cevabı geldi; uygulama oturumu kapatmadan normal yenileme aralığında tekrar dener.
+* **ChatGPT'de "Use Codex to refresh" yazıyor:** Güncel bir Codex kota kaydı bulunamadı. Codex'te herhangi bir iş çalıştır; değerler bir sonraki yenilemede gelir.
 * **`agy CLI not found` yazıyor:** [Antigravity CLI](https://antigravity.google) kurulu değilse **Settings → Gemini → Source** içinden **Gemini Web** seçeneğine geçebilirsin.
 * **Resmi olmayan API uyarısı:** Claude ve Gemini Web uç noktaları resmi/dokümante edilmiş API'ler değildir; ChatGPT bölümü de yerel Codex oturum kayıtlarının biçimine dayanır. Anthropic, Google veya OpenAI bunları değiştirirse uygulamanın güncellenmesi gerekebilir.
 * **Bağımsız proje:** Usage resmi olmayan, bağımsız bir projedir; Anthropic, Google veya OpenAI ile bağlantılı değildir. Logolar yalnızca servisleri tanıtmak için gösterilir.

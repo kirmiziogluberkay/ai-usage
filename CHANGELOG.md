@@ -10,6 +10,17 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
+## [2.4.4] — 2026-12-21 · docs match the current app (no commit)
+
+**Fixed**
+- README, Turkish guide and `llms.txt` describe the logo menu bar item instead of the old `C %XX  G %XX` text, and say that a second click (or a click outside) closes the panel.
+- Sources tables list ChatGPT · Codex; the Claude `REMAINING` badge, which the app no longer shows, is removed.
+- Settings are described as four tabs (General with the text/ring option, Claude, Gemini, ChatGPT) instead of three.
+- Privacy sections state that the ChatGPT section only reads quota events from local Codex logs, never message text or Codex credentials, and makes no network request.
+- Architecture table and code map list `CodexSnapshot`; troubleshooting covers "Use Codex to refresh" and names Claude's `%–`.
+
+---
+
 ## [2.4.3] — 2026-12-21 · OpenAI in the disclaimer, updated screenshots (no commit)
 
 **Changed**
