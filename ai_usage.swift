@@ -1115,6 +1115,105 @@ func savedColorBounds() -> ColorBounds {
     return ColorBounds(green: get("colorGreen", 70), yellow: get("colorYellow", 45), orange: get("colorOrange", 10))
 }
 
+// MARK: - AI Model Vector Logos (Claude & Gemini)
+
+enum AILogo {
+    /// Authentic Claude 12-ray organic starburst in warm terracotta/coral (#D97757)
+    static func drawClaude(in rect: NSRect, alpha: CGFloat = 1.0) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.saveGState()
+        let cx = rect.midX, cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.48
+        let color = NSColor(red: 0.851, green: 0.467, blue: 0.341, alpha: alpha)
+
+        // Subtle angular offsets and alternating ray lengths matching the official Claude spark mark
+        let rayCount = 12
+        let coreR = r * 0.24
+        ctx.setFillColor(color.cgColor)
+        ctx.setStrokeColor(color.cgColor)
+        ctx.setLineCap(.round)
+
+        // Central hub
+        ctx.fillEllipse(in: CGRect(x: cx - coreR, y: cy - coreR, width: coreR * 2, height: coreR * 2))
+
+        // 12 crisp tapered rays radiating from hub
+        let angleJitter: [CGFloat] = [0.0, 0.04, -0.03, 0.02, -0.04, 0.03, 0.0, -0.03, 0.04, -0.02, 0.03, -0.04]
+        let lengthScale: [CGFloat] = [1.00, 0.84, 0.96, 0.82, 1.00, 0.86, 0.98, 0.82, 0.96, 0.85, 1.00, 0.84]
+        for i in 0..<rayCount {
+            let baseAngle = (CGFloat(i) / CGFloat(rayCount)) * .pi * 2.0 + .pi * 0.06
+            let a = baseAngle + angleJitter[i]
+            let tipR = r * lengthScale[i]
+            let innerR = coreR * 0.72
+            let halfInner = r * 0.055
+            let halfOuter = r * 0.088
+            let dx = cos(a), dy = sin(a)
+            let nx = -dy, ny = dx
+
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: cx + dx * innerR + nx * halfInner, y: cy + dy * innerR + ny * halfInner))
+            path.addLine(to: CGPoint(x: cx + dx * (tipR - halfOuter) + nx * halfOuter, y: cy + dy * (tipR - halfOuter) + ny * halfOuter))
+            path.addQuadCurve(
+                to: CGPoint(x: cx + dx * (tipR - halfOuter) - nx * halfOuter, y: cy + dy * (tipR - halfOuter) - ny * halfOuter),
+                control: CGPoint(x: cx + dx * (tipR + halfOuter * 0.55), y: cy + dy * (tipR + halfOuter * 0.55))
+            )
+            path.addLine(to: CGPoint(x: cx + dx * innerR - nx * halfInner, y: cy + dy * innerR - ny * halfInner))
+            path.closeSubpath()
+            ctx.addPath(path)
+            ctx.fillPath()
+        }
+        ctx.restoreGState()
+    }
+
+    /// Official Google Gemini 4-pointed concave astroid star with blue-cyan-violet gradient
+    static func drawGemini(in rect: NSRect, alpha: CGFloat = 1.0) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.saveGState()
+        let cx = rect.midX, cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.50
+        let c = r * 0.31
+
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: cx, y: cy + r))
+        path.addCurve(to: CGPoint(x: cx + r, y: cy), control1: CGPoint(x: cx, y: cy + c), control2: CGPoint(x: cx + c, y: cy))
+        path.addCurve(to: CGPoint(x: cx, y: cy - r), control1: CGPoint(x: cx + c, y: cy), control2: CGPoint(x: cx, y: cy - c))
+        path.addCurve(to: CGPoint(x: cx - r, y: cy), control1: CGPoint(x: cx, y: cy - c), control2: CGPoint(x: cx - c, y: cy))
+        path.addCurve(to: CGPoint(x: cx, y: cy + r), control1: CGPoint(x: cx - c, y: cy), control2: CGPoint(x: cx, y: cy + c))
+        path.closeSubpath()
+
+        ctx.addPath(path)
+        ctx.clip()
+
+        let cs = CGColorSpaceCreateDeviceRGB()
+        let colors = [
+            NSColor(red: 0.62, green: 0.42, blue: 0.90, alpha: alpha).cgColor, // Gemini violet
+            NSColor(red: 0.26, green: 0.52, blue: 0.96, alpha: alpha).cgColor, // Gemini blue
+            NSColor(red: 0.14, green: 0.80, blue: 0.98, alpha: alpha).cgColor  // Gemini sky cyan
+        ] as CFArray
+        if let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0.0, 0.50, 1.0]) {
+            ctx.drawLinearGradient(
+                grad,
+                start: CGPoint(x: rect.minX, y: rect.minY),
+                end: CGPoint(x: rect.maxX, y: rect.maxY),
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+        }
+        ctx.restoreGState()
+    }
+
+    static func image(for provider: String, size: CGFloat, alpha: CGFloat = 1.0) -> NSImage {
+        let img = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+            if provider == "claude" {
+                drawClaude(in: rect, alpha: alpha)
+            } else {
+                drawGemini(in: rect, alpha: alpha)
+            }
+            return true
+        }
+        img.isTemplate = false
+        return img
+    }
+}
+
 func colorForRemaining(_ r: Double) -> NSColor {
     let b = savedColorBounds()
     if r >= b.green  { return NSColor(red: 0.22, green: 1.0, blue: 0.08, alpha: 1) }  // neon green
@@ -1571,33 +1670,65 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let cTint: NSColor? = cRem.map { colorForRemaining($0) }
         let cVal = cRem.map { String(format: "%%%.0f", $0) } ?? "%–"
 
-        let str = NSMutableAttributedString(string: "C ", attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: cTint ?? .secondaryLabelColor
-        ])
-        str.append(NSAttributedString(string: cVal, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: cTint ?? .labelColor
-        ]))
+        let showGemini = geminiEnabled
+        let gRem = showGemini ? lastGeminiUsage.map { max(0, min(100, 100 - $0.fiveHour)) } : nil
+        let gTint: NSColor? = gRem.map { colorForRemaining($0) }
+        let gVal = gRem.map { String(format: "%%%.0f", $0) } ?? "%–"
 
-        if geminiEnabled {
-            let gRem = lastGeminiUsage.map { max(0, min(100, 100 - $0.fiveHour)) }
-            let gTint: NSColor? = gRem.map { colorForRemaining($0) }
-            let gVal = gRem.map { String(format: "%%%.0f", $0) } ?? "%–"
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        let cSize = (cVal as NSString).size(withAttributes: [.font: font])
+        let gSize = showGemini ? (gVal as NSString).size(withAttributes: [.font: font]) : .zero
 
-            str.append(NSAttributedString(string: "  G ", attributes: [
-                .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-                .foregroundColor: gTint ?? .secondaryLabelColor
-            ]))
-            str.append(NSAttributedString(string: gVal, attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-                .foregroundColor: gTint ?? .labelColor
-            ]))
+        let claudeIconSize: CGFloat = 21.2
+        let geminiIconSize: CGFloat = 23.6
+        let iconGap: CGFloat = 3.5
+        let groupGap: CGFloat = 9.0
+        let padX: CGFloat = 2.0
+        let barH: CGFloat = 24.0
+
+        var totalW = padX + claudeIconSize + iconGap + ceil(cSize.width) + padX
+        if showGemini {
+            totalW += groupGap + geminiIconSize + iconGap + ceil(gSize.width)
         }
 
-        btn.attributedTitle = str
-        btn.image = nil
-        btn.imagePosition = .noImage
+        let img = NSImage(size: NSSize(width: totalW, height: barH), flipped: false) { _ in
+            var x = padX
+            let cIconY = (barH - claudeIconSize) / 2.0
+
+            // Claude vector logo + remaining %
+            AILogo.drawClaude(in: NSRect(x: x, y: cIconY, width: claudeIconSize, height: claudeIconSize),
+                              alpha: cRem == nil ? 0.50 : 1.0)
+            x += claudeIconSize + iconGap
+
+            let cTextY = (barH - cSize.height) / 2.0 + 0.5
+            (cVal as NSString).draw(at: NSPoint(x: x, y: cTextY), withAttributes: [
+                .font: font,
+                .foregroundColor: cTint ?? NSColor.labelColor
+            ])
+            x += ceil(cSize.width)
+
+            if showGemini {
+                x += groupGap
+                let gIconY = (barH - geminiIconSize) / 2.0
+                // Gemini vector logo (+20% for balanced optical weight) + remaining %
+                AILogo.drawGemini(in: NSRect(x: x, y: gIconY, width: geminiIconSize, height: geminiIconSize),
+                                  alpha: gRem == nil ? 0.50 : 1.0)
+                x += geminiIconSize + iconGap
+
+                let gTextY = (barH - gSize.height) / 2.0 + 0.5
+                (gVal as NSString).draw(at: NSPoint(x: x, y: gTextY), withAttributes: [
+                    .font: font,
+                    .foregroundColor: gTint ?? NSColor.labelColor
+                ])
+            }
+            return true
+        }
+        img.isTemplate = false
+
+        btn.attributedTitle = NSAttributedString()
+        btn.title = ""
+        btn.image = img
+        btn.imagePosition = .imageOnly
         statusItem.length = NSStatusItem.variableLength
         updateCombinedTooltip()
     }
@@ -1821,7 +1952,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         geminiTimeLabel?.stringValue = fmt.string(from: Date())
         geminiSourceBadge?.stringValue = geminiSource.badge
-        geminiActionBtn?.title = (geminiSource == .web) ? (geminiWebSvc.isLoggedIn ? "Gemini Out" : "Gemini In") : "Refresh G"
+        geminiActionBtn?.title = (geminiSource == .web) ? (geminiWebSvc.isLoggedIn ? "Gemini Out" : "Gemini In") : "Refresh"
         renderStatusIcon()
 
         let pResetStr = u.fiveHourResetsAt.map { " · Resets at \(fmt.string(from: $0))" } ?? ""
@@ -1886,9 +2017,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // ── CLAUDE SECTION ──
         let claudeNeon = NSColor(red: 1.0, green: 0.75, blue: 0.15, alpha: 1)
+        let cLogoSize: CGFloat = 21.2
+        let cTitleW: CGFloat = 52
+        let cGroupW = cLogoSize + 5 + cTitleW
+        let cGroupX = (W - cGroupW) / 2
+        let cLogoView = NSImageView(frame: NSRect(x: cGroupX, y: H - 30.5, width: cLogoSize, height: cLogoSize))
+        cLogoView.image = AILogo.image(for: "claude", size: cLogoSize)
+        v.addSubview(cLogoView)
+
         let header = lbl("CLAUDE", size: 11, weight: .bold, color: claudeNeon)
-        header.frame = NSRect(x: 0, y: H - 29, width: W, height: 18)
-        header.alignment = .center
+        header.frame = NSRect(x: cGroupX + cLogoSize + 5, y: H - 29, width: cTitleW + 6, height: 18)
+        header.alignment = .left
         header.wantsLayer = true
         header.layer?.shadowColor = claudeNeon.cgColor
         header.layer?.shadowOpacity = 0.85
@@ -1976,9 +2115,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             v.addSubview(line(x: 20, y: gemTopY - 2, w: W - 40))
 
             let geminiNeon = NSColor(red: 0.10, green: 0.96, blue: 1.0, alpha: 1)
+            let gLogoSize: CGFloat = 23.5
+            let gTitleW: CGFloat = 48
+            let gGroupW = gLogoSize + 5 + gTitleW
+            let gGroupX = (W - gGroupW) / 2
+            let gLogoView = NSImageView(frame: NSRect(x: gGroupX, y: gemTopY - 28.2, width: gLogoSize, height: gLogoSize))
+            gLogoView.image = AILogo.image(for: "gemini", size: gLogoSize)
+            v.addSubview(gLogoView)
+
             let gHeader = lbl("GEMINI", size: 11, weight: .bold, color: geminiNeon)
-            gHeader.frame = NSRect(x: 0, y: gemTopY - 25, width: W, height: 18)
-            gHeader.alignment = .center
+            gHeader.frame = NSRect(x: gGroupX + gLogoSize + 5, y: gemTopY - 25, width: gTitleW + 6, height: 18)
+            gHeader.alignment = .left
             gHeader.wantsLayer = true
             gHeader.layer?.shadowColor = geminiNeon.cgColor
             gHeader.layer?.shadowOpacity = 0.85
@@ -2037,7 +2184,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         if geminiEnabled {
             let gBtn = GhostButton(frame: NSRect(x: W - 82, y: 14, width: 68, height: 14))
-            gBtn.title = (geminiSource == .web) ? (geminiWebSvc.isLoggedIn ? "Gemini Out" : "Gemini In") : "Refresh G"
+            gBtn.title = (geminiSource == .web) ? (geminiWebSvc.isLoggedIn ? "Gemini Out" : "Gemini In") : "Refresh"
             gBtn.onAction = { [weak self] in
                 guard let self else { return }
                 if self.geminiSource != .web {
