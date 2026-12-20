@@ -10,6 +10,18 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
+## [2.5.0] — 2026-12-21 · ChatGPT sign-in, sign-out only in Settings (no commit)
+
+**Added**
+- Settings → ChatGPT → Account (Codex): **Sign in to ChatGPT** runs the official `codex login` (browser sign-in); **Sign out ChatGPT** asks first, then runs `codex logout`. The button shows the state from `codex login status`, or "Codex not found" when the CLI is missing. The CLI is looked up in the usual install folders and inside ChatGPT.app.
+
+**Changed**
+- Sign-in and sign-out happen only in Settings: the panel footer no longer has **Claude Out** / **Gemini Out** / **Gemini In**, and the right-click menu no longer has Sign out Claude / Sign out / Sign in Gemini.
+- The panel footer now shows **Settings** and **Refresh** (refreshes all services), drawn at the same size as the reset countdowns (8.5 pt → 10.75 pt).
+- README, Turkish guide and `llms.txt` describe the new footer, menu and ChatGPT account button.
+
+---
+
 ## [2.4.4] — 2026-12-21 · docs match the current app (no commit)
 
 **Fixed**

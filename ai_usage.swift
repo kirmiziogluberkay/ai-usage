@@ -855,6 +855,48 @@ struct CodexSnapshot {
     }
 }
 
+// MARK: - Codex sign-in (official `codex login` / `codex logout`)
+
+enum CodexAuth {
+    static func executable() -> String? {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return [
+            "/opt/homebrew/bin/codex",
+            "/usr/local/bin/codex",
+            "\(home)/.local/bin/codex",
+            "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+            "/Applications/Codex.app/Contents/Resources/codex"
+        ].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    /// Runs codex directly (no shell) off the main thread; returns exit status and output.
+    static func run(_ args: [String], timeout: TimeInterval, done: @escaping (Int32?, String) -> Void) {
+        guard let path = executable() else { DispatchQueue.main.async { done(nil, "") }; return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: path)
+            proc.arguments = args
+            let pipe = Pipe()
+            proc.standardOutput = pipe
+            proc.standardError = pipe
+            proc.standardInput = FileHandle.nullDevice
+            do { try proc.run() } catch { DispatchQueue.main.async { done(nil, "") }; return }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if proc.isRunning { proc.terminate() } }
+            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            proc.waitUntilExit()
+            DispatchQueue.main.async { done(proc.terminationStatus, out) }
+        }
+    }
+
+    /// nil = Codex CLI not found or status unknown.
+    static func isSignedIn(_ done: @escaping (Bool?) -> Void) {
+        run(["login", "status"], timeout: 10) { status, out in
+            guard let status else { done(nil); return }
+            done(status == 0 && out.contains("Logged in"))
+        }
+    }
+}
+
 // MARK: - Quota text and rings
 
 class QuotaView: NSView {
@@ -963,7 +1005,7 @@ class GhostButton: NSView {
         let color = hover
             ? NSColor(red: 1.00, green: 0.65, blue: 0.35, alpha: 1)
             : NSColor(red: 0.98, green: 0.50, blue: 0.18, alpha: 1)
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 8.5), .foregroundColor: color]
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10.75), .foregroundColor: color]
         let sz = (title as NSString).size(withAttributes: attrs)
         (title as NSString).draw(at: CGPoint(x: bounds.midX - sz.width/2, y: bounds.midY - sz.height/2), withAttributes: attrs)
     }
@@ -1345,6 +1387,8 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
     private var showClaudeResetsCheckbox: NSButton?
     private var ringsCheckbox: NSButton?
     private var chatGPTCheckbox: NSButton?
+    private var chatGPTAuthBtn: NSButton?
+    private var chatGPTSignedIn: Bool?
     private var geminiEnabledCheckbox: NSButton?
     private var geminiSourcePopup: NSPopUpButton?
 
@@ -1357,7 +1401,7 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
         window?.delegate = nil
         window = nil
         intervalField = nil; boundFields = []
-        ringsCheckbox = nil; chatGPTCheckbox = nil
+        ringsCheckbox = nil; chatGPTCheckbox = nil; chatGPTAuthBtn = nil
         showClaudeResetsCheckbox = nil
         geminiEnabledCheckbox = nil; geminiSourcePopup = nil
     }
@@ -1582,8 +1626,24 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
         let hint = NSTextField(wrappingLabelWithString: "Shows Codex limits for your ChatGPT plan from local Codex sessions. Use Codex to update the numbers. ChatGPT chat messages are counted separately.")
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
-        hint.frame = NSRect(x: 16, y: innerH - 130, width: innerW - 32, height: 84)
+        hint.frame = NSRect(x: 16, y: innerH - 110, width: innerW - 32, height: 64)
         chatView.addSubview(hint)
+
+        let chSep = NSBox(frame: NSRect(x: 14, y: innerH - 122, width: innerW - 28, height: 1))
+        chSep.boxType = .separator
+        chatView.addSubview(chSep)
+
+        let chAccTitle = NSTextField(labelWithString: "Account (Codex)")
+        chAccTitle.font = .systemFont(ofSize: 12, weight: .medium)
+        chAccTitle.frame = NSRect(x: 14, y: innerH - 146, width: innerW - 28, height: 18)
+        chatView.addSubview(chAccTitle)
+
+        let chBtn = NSButton(frame: NSRect(x: 14, y: innerH - 180, width: 150, height: 26))
+        chBtn.bezelStyle = .rounded
+        chBtn.target = self; chBtn.action = #selector(chatGPTAuthTapped)
+        chatView.addSubview(chBtn)
+        chatGPTAuthBtn = chBtn
+        refreshChatGPTAuthButton()
         tabView.addTabViewItem(chatTab)
 
         // ── Save button ──
@@ -1601,6 +1661,38 @@ class SettingsWindowController: NSObject, NSWindowDelegate {
         let cb = onSignOutClaude
         window?.close()
         cb?()
+    }
+
+    private func refreshChatGPTAuthButton() {
+        guard let btn = chatGPTAuthBtn else { return }
+        btn.title = "Checking…"; btn.isEnabled = false
+        CodexAuth.isSignedIn { [weak self] signedIn in
+            guard let self, let btn = self.chatGPTAuthBtn else { return }
+            self.chatGPTSignedIn = signedIn
+            switch signedIn {
+            case .some(true):  btn.title = "Sign out ChatGPT"; btn.isEnabled = true
+            case .some(false): btn.title = "Sign in to ChatGPT"; btn.isEnabled = true
+            case .none:        btn.title = "Codex not found"; btn.isEnabled = false
+            }
+        }
+    }
+
+    @objc private func chatGPTAuthTapped() {
+        guard let btn = chatGPTAuthBtn, let signedIn = chatGPTSignedIn else { return }
+        if signedIn {
+            let alert = NSAlert()
+            alert.messageText = "Sign out of ChatGPT in Codex?"
+            alert.informativeText = "This runs `codex logout`, which signs Codex out on this Mac, including Codex in the ChatGPT app."
+            alert.addButton(withTitle: "Sign Out")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            btn.title = "Signing out…"; btn.isEnabled = false
+            CodexAuth.run(["logout"], timeout: 20) { [weak self] _, _ in self?.refreshChatGPTAuthButton() }
+        } else {
+            // `codex login` opens the ChatGPT sign-in page in the default browser and waits for it.
+            btn.title = "Finish in browser…"; btn.isEnabled = false
+            CodexAuth.run(["login"], timeout: 300) { [weak self] _, _ in self?.refreshChatGPTAuthButton() }
+        }
     }
 
     @objc private func geminiAuthTapped() {
@@ -1739,7 +1831,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var geminiSecondaryRing: QuotaView?
     var geminiTimeLabel: NSTextField?
     var geminiSourceBadge: NSTextField?
-    var geminiActionBtn: GhostButton?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -1993,12 +2084,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             let menu = NSMenu()
             menu.addItem(NSMenuItem(title: "Refresh All", action: #selector(refreshAllFromMenu), keyEquivalent: "r"))
             menu.addItem(.separator())
-            menu.addItem(NSMenuItem(title: "Sign out Claude", action: #selector(signOutClaudeFromMenu), keyEquivalent: ""))
-            if geminiEnabled {
-                let gTitle = (geminiSource == .web && !geminiWebSvc.isLoggedIn) ? "Sign in to Gemini" : "Sign out Gemini"
-                menu.addItem(NSMenuItem(title: gTitle, action: #selector(geminiAuthFromMenu), keyEquivalent: ""))
-            }
-            menu.addItem(.separator())
             menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ","))
             menu.addItem(NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
             statusItem.menu = menu
@@ -2014,15 +2099,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         fetchChatUsage()
         if geminiEnabled { fetchGeminiUsage() }
     }
-    @objc func signOutClaudeFromMenu() { logout() }
-    @objc func openSettingsFromMenu()  { showSettings() }
-    @objc func geminiAuthFromMenu() {
-        if geminiSource == .web && !geminiWebSvc.isLoggedIn {
-            showGeminiLoginWindow()
-        } else {
-            logoutGemini()
-        }
-    }
+    @objc func openSettingsFromMenu() { showSettings() }
 
     @objc func togglePanel() {
         if let p = panel, p.isVisible { dismissPanel(); return }
@@ -2094,7 +2171,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     } else {
                         self.geminiLastError = "Sign in"
                         self.geminiTimeLabel?.stringValue = "Sign in"
-                        self.geminiActionBtn?.title = "Gemini In"
                         self.renderStatusIcon()
                     }
                 }
@@ -2130,7 +2206,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                         } else {
                             self.geminiLastError = "Sign in"
                             self.geminiTimeLabel?.stringValue = "Sign in"
-                            self.geminiActionBtn?.title = "Gemini In"
                         }
                     }
                 }
@@ -2163,7 +2238,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             geminiLastError = e.localizedDescription
             geminiTimeLabel?.stringValue = e.localizedDescription
             if geminiSource == .web && !geminiWebSvc.isLoggedIn {
-                geminiActionBtn?.title = "Gemini In"
             }
             renderStatusIcon()
         }
@@ -2189,7 +2263,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         geminiTimeLabel?.stringValue = fmt.string(from: Date())
         geminiSourceBadge?.stringValue = geminiSource.badge
-        geminiActionBtn?.title = (geminiSource == .web) ? (geminiWebSvc.isLoggedIn ? "Gemini Out" : "Gemini In") : "Refresh"
         renderStatusIcon()
 
         let pResetStr = u.fiveHourResetsAt.map { " · Resets at \(fmt.string(from: $0))" } ?? ""
@@ -2225,7 +2298,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         geminiPrimaryRing?.progress = 0; geminiPrimaryRing?.subText = ""; geminiPrimaryRing?.resetText = ""
         geminiSecondaryRing?.progress = 0; geminiSecondaryRing?.subText = ""; geminiSecondaryRing?.resetText = ""
         geminiTimeLabel?.stringValue = "Sign in"
-        geminiActionBtn?.title = "Gemini In"
         renderStatusIcon()
 
         let store = WKWebsiteDataStore.default()
@@ -2356,35 +2428,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // ── FOOTER ──
         v.addSubview(line(x: 20, y: 38, w: W - 40))
 
-        let settingsBtn = GhostButton(frame: NSRect(x: 16, y: 14, width: 56, height: 14))
+        let settingsBtn = GhostButton(frame: NSRect(x: 14, y: 12, width: 76, height: 18))
         settingsBtn.title = "⚙ Settings"
         settingsBtn.onAction = { [weak self] in self?.dismissPanel(); self?.showSettings() }
         v.addSubview(settingsBtn)
 
-        let signOut = GhostButton(frame: NSRect(x: geminiEnabled ? W / 2 - 36 : W / 2 - 28, y: 14, width: geminiEnabled ? 72 : 56, height: 14))
-        signOut.title = geminiEnabled ? "Claude Out" : "Sign out"
-        signOut.onAction = { [weak self] in self?.dismissPanel(); self?.logout() }
-        v.addSubview(signOut)
-
-        if geminiEnabled {
-            let gBtn = GhostButton(frame: NSRect(x: W - 82, y: 14, width: 68, height: 14))
-            gBtn.title = (geminiSource == .web) ? (geminiWebSvc.isLoggedIn ? "Gemini Out" : "Gemini In") : "Refresh"
-            gBtn.onAction = { [weak self] in
-                guard let self else { return }
-                if self.geminiSource != .web {
-                    self.fetchGeminiUsage()
-                } else if self.geminiWebSvc.isLoggedIn {
-                    self.logoutGemini()
-                } else {
-                    self.dismissPanel()
-                    self.showGeminiLoginWindow()
-                }
-            }
-            v.addSubview(gBtn)
-            geminiActionBtn = gBtn
-        } else {
-            geminiActionBtn = nil
-        }
+        let refreshBtn = GhostButton(frame: NSRect(x: W - 76, y: 12, width: 62, height: 18))
+        refreshBtn.title = "Refresh"
+        refreshBtn.onAction = { [weak self] in self?.refreshAllFromMenu() }
+        v.addSubview(refreshBtn)
 
         panel = p
     }

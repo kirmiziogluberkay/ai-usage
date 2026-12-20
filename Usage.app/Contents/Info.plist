@@ -9,9 +9,9 @@
     <key>CFBundleIdentifier</key>
     <string>io.github.kirmiziogluberkay.aiusage</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.4.4</string>
+    <string>2.5.0</string>
     <key>CFBundleVersion</key>
-    <string>2.4.4</string>
+    <string>2.5.0</string>
     <key>CFBundleExecutable</key>
     <string>Usage</string>
     <key>CFBundleIconFile</key>
