@@ -7,10 +7,10 @@ Paths are relative to the repository root. Requires macOS 12.0+ and Xcode Comman
 ## Guides
 
 - [README](README.md) — English overview, local build, sources, privacy model, and architecture table.
-- [Türkçe rehber](docs/guide-tr.md) — Turkish installation, controls, sources, and troubleshooting guide.
+- [User guide](docs/guide.md) — Installation, controls, sources, and troubleshooting guide.
 - [Changelog](CHANGELOG.md) — version history from v0.1.0 onward.
 - [License](LICENSE) — MIT License.
-- [Visuals](docs/hero.png) · [Settings showcase](docs/settings.png) — README screenshots (taken from the running app).
+- [Visuals](docs/hero.png) · [Settings showcase](docs/settings.png) — App previews with sample data.
 
 ## Build & packaging
 
@@ -31,4 +31,4 @@ Paths are relative to the repository root. Requires macOS 12.0+ and Xcode Comman
 - **Custom views**: `QuotaView` (compact text by default, optional remaining-% rings via `showQuotaRings`), `GhostButton`, floating `UsagePanel`.
 - **Sign-in windows**: `PopupNavDelegate`, `LoginWindowController` (Claude, scoped cookie clear), `GeminiLoginWindowController` (`AccountChooser` → `gemini.google.com/usage` + cookie check).
 - **Settings**: `ColorBounds` (`colorForRemaining`), `savedGeminiSource()` (auto-detects `agy` on first run), 4-tab `SettingsWindowController` (`General`, `Claude`, `Gemini`, `ChatGPT`).
-- **AppDelegate**: unified menu bar item (Claude, Gemini and ChatGPT logos with `%XX`), combined popup panel with logo headers and live 30s countdowns that a second menu bar click closes, polling timers (retry on network errors, sign-in prompt on expired session, paused during sleep), panel footer with Settings and Refresh, right-click menu with Refresh All / Settings / Quit (sign-in and sign-out live only in Settings), and domain-scoped sign-out.
+- **AppDelegate**: unified menu bar item (Claude, Gemini and ChatGPT logos with `XX%`), combined popup panel with logo headers and live 30s countdowns that a second menu bar click closes, polling timers (retry on network errors, sign-in prompt on expired session, paused during sleep), panel footer with Settings and Refresh, right-click menu with Refresh All / Settings / Quit (sign-in and sign-out live only in Settings), and domain-scoped sign-out.

@@ -4,7 +4,7 @@
   <a href="#run-locally">Run locally</a> &nbsp; · &nbsp;
   <a href="#sources-and-controls">Sources &amp; controls</a> &nbsp; · &nbsp;
   <a href="#how-it-works">How it works</a> &nbsp; · &nbsp;
-  <a href="docs/guide-tr.md">Türkçe rehber</a> &nbsp; · &nbsp;
+  <a href="docs/guide.md">User guide</a> &nbsp; · &nbsp;
   <a href="llms.txt">Code map</a>
 </p>
 
@@ -43,12 +43,12 @@ chmod +x run.sh
 
 **Interact from the menu bar** · **Left-click** the logo item (Claude, Gemini and ChatGPT logos with remaining %) to open the unified popup and trigger a fresh fetch; click it again, or anywhere outside, to close it. The panel footer has **Settings** and **Refresh**. **Right-click** for **Refresh All**, **Settings…**, and **Quit**. Signing in and out is done only in **Settings**.
 
-**Tune colors and platforms** · Open **Settings…** for four tabs: **General** (refresh interval, text or ring display, remaining-% thresholds: green ≥ 70%, yellow ≥ 45%, orange ≥ 10%, red below), **Claude** (toggle Limit Resets cards, sign out), **Gemini** (toggle visibility, pick source, Web sign-in/out), and **ChatGPT** (toggle visibility, sign in or out of Codex). See the [Turkish guide](docs/guide-tr.md) for a step-by-step walkthrough in Turkish.
+**Tune colors and platforms** · Open **Settings…** for four tabs: **General** (refresh interval, text or ring display, remaining-% thresholds: green ≥ 70%, yellow ≥ 45%, orange ≥ 10%, red below), **Claude** (toggle Limit Resets cards, sign out), **Gemini** (toggle visibility, pick source, Web sign-in/out), and **ChatGPT** (toggle visibility, sign in or out of Codex). See the [user guide](docs/guide.md) for a step-by-step walkthrough.
 
 <p align="center">
   <img src="docs/settings.png" width="900" alt="Usage Settings window showing the General, Claude, Gemini, and ChatGPT tabs side by side." />
   <br />
-  <sub>Four-tab Settings: refresh, display and color thresholds, Claude options, Gemini source picker, and the ChatGPT toggle.</sub>
+  <sub>Use Settings to adjust refresh and display preferences, configure Claude, choose a Gemini source, and manage ChatGPT visibility and sign-in.</sub>
 </p>
 
 ### Privacy and sessions
@@ -110,7 +110,7 @@ The generated files (`make_icon`, `icon_1024.png`, `icon.iconset/`) are ignored 
 
 ### Troubleshooting
 
-- **Claude shows `%–` and "No limit data: check account":** You are signed in to an account without a plan (for example, Google sign-in picked another Google account). Open **Settings → Claude → Sign out Claude** and sign in with the account that holds your paid plan.
+- **Claude shows `–%` and "No limit data: check account":** You are signed in to an account without a plan (for example, Google sign-in picked another Google account). Open **Settings → Claude → Sign out Claude** and sign in with the account that holds your paid plan.
 - **Shows "Offline" or "Retrying":** The app could not reach claude.ai or got an error answer; it retries on the normal refresh interval without signing you out.
 - **ChatGPT shows "Use Codex to refresh":** No current Codex quota report was found. Run any Codex task; the numbers update on the next refresh.
 - **`agy CLI not found`:** Install the [Antigravity CLI](https://antigravity.google) or switch to **Gemini Web** in **Settings → Gemini → Source**.

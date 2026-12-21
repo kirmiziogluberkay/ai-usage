@@ -8,6 +8,13 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let CLAUDE_BASE = "https://claude.ai"
 let GEMINI_BASE = "https://gemini.google.com"
 
+private func displayDateFormatter(_ format: String) -> DateFormatter {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = format
+    return formatter
+}
+
 // MARK: - Models
 
 enum GeminiSource: String {
@@ -179,6 +186,20 @@ extension ClaudeService {
 
 private func svcError(_ msg: String) -> Error {
     NSError(domain: "Claude", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])
+}
+
+private func displayError(_ error: Error) -> String {
+    let nsError = error as NSError
+    // Only the app's own errors have English descriptions on every system.
+    if nsError.domain == "Claude" { return nsError.localizedDescription }
+    if nsError.domain == NSURLErrorDomain {
+        switch nsError.code {
+        case NSURLErrorNotConnectedToInternet: return "Offline"
+        case NSURLErrorTimedOut: return "Request timed out"
+        default: return "Network error (\(nsError.code))"
+        }
+    }
+    return "Could not load usage (\(nsError.code))"
 }
 
 private func parseISO8601Date(_ s: String) -> Date? {
@@ -1776,8 +1797,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func updateChatPanel() {
         let limits = chatLimits
-        let fmt = DateFormatter()
-        fmt.dateFormat = "dd MMM HH:mm"
+        let fmt = displayDateFormatter("dd MMM HH:mm")
         chatDate?.stringValue = chatSnapshot.map { fmt.string(from: $0.date) } ?? ""
         if limits.isEmpty { chatDate?.stringValue = "Use Codex to refresh" }
         for (index, row) in chatRows.enumerated() {
@@ -1969,16 +1989,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let claudeUsage = usage ?? lastUsage?.fiveHour
         let cRem = claudeUsage.map { max(0, min(100, 100 - $0)) }
         let cTint: NSColor? = cRem.map { colorForRemaining($0) }
-        let cVal = cRem.map { String(format: "%%%.0f", $0) } ?? "%–"
+        let cVal = cRem.map { String(format: "%.0f%%", $0) } ?? "–%"
 
         let showChat = chatEnabled
         let remaining = chatLimits.first?.remaining
-        let chatValue = remaining.map { String(format: "%%%.0f", $0) } ?? "%–"
+        let chatValue = remaining.map { String(format: "%.0f%%", $0) } ?? "–%"
         let chatTint = remaining.map(colorForRemaining) ?? NSColor.labelColor
         let showGemini = geminiEnabled
         let gRem = showGemini ? lastGeminiUsage.map { max(0, min(100, 100 - $0.fiveHour)) } : nil
         let gTint: NSColor? = gRem.map { colorForRemaining($0) }
-        let gVal = gRem.map { String(format: "%%%.0f", $0) } ?? "%–"
+        let gVal = gRem.map { String(format: "%.0f%%", $0) } ?? "–%"
 
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         let cSize = (cVal as NSString).size(withAttributes: [.font: font])
@@ -2049,8 +2069,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func updateCombinedTooltip() {
-        let fmt = DateFormatter(); fmt.dateFormat = "HH:mm"
-        let dayFmt = DateFormatter(); dayFmt.dateFormat = "EEE HH:mm"
+        let fmt = displayDateFormatter("HH:mm")
+        let dayFmt = displayDateFormatter("EEE HH:mm")
         var lines: [String] = []
         if let u = lastUsage {
             let r5 = u.fiveHourResetsAt.map { " · Resets at \(fmt.string(from: $0))" } ?? ""
@@ -2235,8 +2255,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             geminiLastError = nil
             updateGeminiUI(u)
         case .failure(let e):
-            geminiLastError = e.localizedDescription
-            geminiTimeLabel?.stringValue = e.localizedDescription
+            let message = displayError(e)
+            geminiLastError = message
+            geminiTimeLabel?.stringValue = message
             if geminiSource == .web && !geminiWebSvc.isLoggedIn {
             }
             renderStatusIcon()
@@ -2244,8 +2265,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func updateGeminiUI(_ u: UsageData) {
-        let fmt = DateFormatter(); fmt.dateFormat = "HH:mm"
-        let dayFmt = DateFormatter(); dayFmt.dateFormat = "EEE HH:mm"
+        let fmt = displayDateFormatter("HH:mm")
+        let dayFmt = displayDateFormatter("EEE HH:mm")
         lastGeminiUsage = u
         startHourglassTimer()
 
@@ -2371,7 +2392,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             cnt.frame = NSRect(x: W - 118, y: hdrY, width: 100, height: 14)
             cnt.alignment = .right
             v.addSubview(cnt)
-            let df = DateFormatter(); df.dateFormat = "MMM d · h:mm a"
+            let df = displayDateFormatter("MMM d · h:mm a")
             for (i, r) in shown.enumerated() {
                 let y = resetsBaseY + 32 * (n - 1 - CGFloat(i))
                 let card = NSView(frame: NSRect(x: 14, y: y, width: W - 28, height: 28))
@@ -2519,7 +2540,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 switch result {
                 case .success(let u): self?.updateUI(u)
                 case .failure(let e):
-                    self?.timeLabel?.stringValue = e.localizedDescription
+                    self?.timeLabel?.stringValue = displayError(e)
                     if (e as NSError).code == ClaudeService.noLimitDataCode { self?.clearClaudeUsage() }
                 }
             }
@@ -2540,7 +2561,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // Show "%–" instead of stale or made-up numbers when the account has no limit data
+    // Show "–%" instead of stale or made-up numbers when the account has no limit data
     func clearClaudeUsage() {
         lastUsage = nil
         fiveHourRing?.progress = 0; fiveHourRing?.subText = ""; fiveHourRing?.resetText = ""
@@ -2549,7 +2570,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func updateUI(_ u: UsageData) {
-        let fmt = DateFormatter(); fmt.dateFormat = "HH:mm"
+        let fmt = displayDateFormatter("HH:mm")
         lastUsage = u
         startHourglassTimer()
         let fiveLeft = max(0, 100 - u.fiveHour), sevenLeft = max(0, 100 - u.sevenDay)
@@ -2558,7 +2579,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         fiveHourRing?.resetText    = formattedResetCountdown(u.fiveHourResetsAt)
         sevenDayRing?.progress     = sevenLeft
         sevenDayRing?.subText      = String(format: "%.0f%% used", u.sevenDay)
-        let dayFmt = DateFormatter(); dayFmt.dateFormat = "EEE HH:mm"
+        let dayFmt = displayDateFormatter("EEE HH:mm")
         sevenDayRing?.resetText    = formattedResetCountdown(u.sevenDayResetsAt)
         timeLabel?.stringValue  = fmt.string(from: Date())
         renderStatusIcon(u.fiveHour)

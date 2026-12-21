@@ -10,6 +10,23 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
+## [2.5.2] — 2026-12-21 · English user guide and consistent display formats (no commit)
+
+**Changed**
+- Translated the user guide and remaining release notes into English. Updated links in the README and code map.
+- The menu bar and cover image now show percentages in English order. The panel and tooltips use English month and weekday names regardless of the Mac’s regional settings.
+- The app declares English as its development language and displays English messages for network and web view errors.
+
+---
+
+## [2.5.1] — 2026-12-21 · Cover and settings images (no commit)
+
+**Changed**
+- Updated the cover image in the README and user guide to show Settings and Refresh in the panel footer.
+- Updated the four-tab settings image and captions to include the ChatGPT sign-in option.
+
+---
+
 ## [2.5.0] — 2026-12-21 · ChatGPT sign-in, sign-out only in Settings (no commit)
 
 **Added**
@@ -18,14 +35,14 @@ This file lists all changes to the project, version by version. Newest version f
 **Changed**
 - Sign-in and sign-out happen only in Settings: the panel footer no longer has **Claude Out** / **Gemini Out** / **Gemini In**, and the right-click menu no longer has Sign out Claude / Sign out / Sign in Gemini.
 - The panel footer now shows **Settings** and **Refresh** (refreshes all services), drawn at the same size as the reset countdowns (8.5 pt → 10.75 pt).
-- README, Turkish guide and `llms.txt` describe the new footer, menu and ChatGPT account button.
+- README, user guide and `llms.txt` describe the new footer, menu and ChatGPT account button.
 
 ---
 
 ## [2.4.4] — 2026-12-21 · docs match the current app (no commit)
 
 **Fixed**
-- README, Turkish guide and `llms.txt` describe the logo menu bar item instead of the old `C %XX  G %XX` text, and say that a second click (or a click outside) closes the panel.
+- README, user guide and `llms.txt` describe the logo menu bar item instead of the old `C %XX  G %XX` text, and say that a second click (or a click outside) closes the panel.
 - Sources tables list ChatGPT · Codex; the Claude `REMAINING` badge, which the app no longer shows, is removed.
 - Settings are described as four tabs (General with the text/ring option, Claude, Gemini, ChatGPT) instead of three.
 - Privacy sections state that the ChatGPT section only reads quota events from local Codex logs, never message text or Codex credentials, and makes no network request.
@@ -38,10 +55,10 @@ This file lists all changes to the project, version by version. Newest version f
 **Changed**
 - `docs/hero.png` rebuilt from the running app: logo menu bar item, the ChatGPT · Codex section, and the larger reset countdowns.
 - `docs/settings.png` retaken with all four tabs (General, Claude, Gemini, ChatGPT), including the rings option.
-- Image alt texts in the README and Turkish guide name ChatGPT and the fourth tab.
+- Image alt texts in the README and user guide name ChatGPT and the fourth tab.
 
 **Fixed**
-- The README disclaimer and the Turkish guide now say the project is not affiliated with OpenAI either, that the logos only identify each service, and that the ChatGPT section depends on the local Codex log format.
+- The README disclaimer and the user guide now say the project is not affiliated with OpenAI either, that the logos only identify each service, and that the ChatGPT section depends on the local Codex log format.
 
 ---
 
@@ -62,25 +79,31 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
-## [2.4.0] — 2026-12-20 · Seçilebilir kota görünümü (commit atılmadı)
+## [2.4.0] — 2026-12-20 · Quota display options (no commit)
 
-**Eklendi**
-- Ayarların General sekmesine tüm servisler için halka görünümünü açan ve tercihi kaydeden bir seçenek eklendi.
+**Added**
+- The General tab now lets you enable rings for all services and saves your preference.
 
-**Değişti**
-- Claude, Gemini ve ChatGPT kotaları açılır panelde varsayılan olarak metinle gösteriliyor.
+**Changed**
+- The panel displays Claude, Gemini and ChatGPT quotas as text by default.
 
-## [2.3.1] — 2026-12-20 · Açılır panelde bölüm hizalaması (commit atılmadı)
+---
 
-**Düzeltildi**
-- Gemini kota halkalarının ve güncelleme saatinin ChatGPT bilgileriyle üst üste gelmesi giderildi.
+## [2.3.1] — 2026-12-20 · Panel layout (no commit)
 
-## [2.3.0] — 2026-12-20 · ChatGPT hesabı için Codex kota takibi (commit atılmadı)
+**Fixed**
+- The Gemini quota rings and update time no longer overlap the ChatGPT section.
 
-**Eklendi**
-- Menü çubuğuna ChatGPT logosu ve kalan Codex kotası eklendi.
-- Ortak panelde yerel Codex kayıtlarından alınan kullanım yüzdeleri, sıfırlanma süreleri ve son kayıt zamanı gösteriliyor.
-- Ayarlardaki ChatGPT sekmesinden görünürlük ve yerel kayıt okuma kapatılabiliyor.
+---
+
+## [2.3.0] — 2026-12-20 · Codex quota tracking for ChatGPT (no commit)
+
+**Added**
+- The menu bar shows the ChatGPT logo and remaining Codex quota.
+- The shared panel shows usage percentages, reset countdowns and the latest report time from local Codex logs.
+- The ChatGPT tab in Settings lets you hide ChatGPT and stop reading local reports.
+
+---
 
 ## [2.2.1] — 2026-12-18 · new bundle identifier, accurate screenshots and privacy wording
 
@@ -90,7 +113,7 @@ This file lists all changes to the project, version by version. Newest version f
 - `docs/settings.png` retaken from the running app: the refresh interval shows the real default of 60 seconds.
 
 **Fixed**
-- README and Turkish guide no longer say requests "stay on your Mac" or that the app is "fully local": requests go directly to Claude and Google, sign-in windows open provider sign-in pages, and pages in WebKit run their own scripts.
+- README and user guide no longer say requests "stay on your Mac" or that the app is "fully local": requests go directly to Claude and Google, sign-in windows open provider sign-in pages, and pages in WebKit run their own scripts.
 - Cookie location in the docs now names `~/Library/HTTPStorages/<bundle id>.binarycookies` next to `~/Library/WebKit/<bundle id>`.
 - `llms.txt`: "zero Keychain access" changed to "no Keychain prompts"; screenshots are no longer called social preview images.
 
@@ -119,7 +142,7 @@ This file lists all changes to the project, version by version. Newest version f
 **Changed**
 - Default refresh interval is 60 s (was 30 s), minimum 30 s (was 10 s); polling pauses while the Mac sleeps.
 - `Info.plist` now has `CFBundleShortVersionString` / `CFBundleVersion` 2.2.0 (was 1.0).
-- README, Turkish guide and `llms.txt`: corrected the privacy wording (WebKit does keep session cookies on disk, in
+- README, user guide and `llms.txt`: corrected the privacy wording (WebKit does keep session cookies on disk, in
   the app's own data store), updated the right-click menu, defaults and troubleshooting, and replaced line-number
   links with file/symbol names.
 - README: icon regeneration now covers the full path to `AppIcon.icns` (`sips` + `iconutil`); `llms.txt` no longer
@@ -134,7 +157,7 @@ This file lists all changes to the project, version by version. Newest version f
 ## [2.1.6] — 2026-12-18 · rename source and bundle ID to `ai_usage`
 
 **Changed**
-- Renamed main source file from `claude_usage.swift` to `ai_usage.swift` and updated `run.sh`, `.gitignore`, `README.md`, `docs/guide-tr.md`, and `llms.txt`.
+- Renamed main source file from `claude_usage.swift` to `ai_usage.swift` and updated `run.sh`, `.gitignore`, `README.md`, `docs/guide.md`, and `llms.txt`.
 - Updated `CFBundleIdentifier` in `Usage.app/Contents/Info.plist` from the old `…claudeusage` identifier to `…aiusage`.
 
 ## [2.1.5] — 2026-12-18 · public release (`ai-usage`)
