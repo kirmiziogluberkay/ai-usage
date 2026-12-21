@@ -12,7 +12,7 @@
 
 The menu bar shows each service’s logo and remaining quota. Click to see reset countdowns and available Claude limit resets.
 
-**ChatGPT · Codex** shows the first active quota in the menu bar and up to two windows in the panel. Usage reads the latest Codex quota event from recent local session logs in `~/.codex/sessions` (or `$CODEX_HOME/sessions`). The timestamp is the report time. Using Codex generates new reports. Expired windows disappear. No chat messages are sent anywhere by this integration. Disable it in **Settings → ChatGPT**.
+**ChatGPT · Codex** shows the first quota in the menu bar and up to two limits in the panel. After a reported 5-hour limit resets, Usage shows **100% left** without a countdown until Codex reports new usage. Usage reads the latest quota event from recent local session logs in `~/.codex/sessions` (or `$CODEX_HOME/sessions`). The timestamp is the report time. No chat messages are sent anywhere by this integration. Disable it in **Settings → ChatGPT**.
 
 Usage is a single-file native macOS application built with **AppKit** and **WebKit**—zero external dependencies, zero prebuilt binaries, and no Keychain prompts. Sessions stay on your Mac; requests go straight from your Mac to Claude and Google, with no server in between, and ChatGPT limits are read from local files only.
 

@@ -41,7 +41,7 @@ Click the menu bar logos to open the panel and refresh all services. Click again
 | Gemini CLI | Pro and Flash quotas and reset times | Read-only access to the OAuth token in `~/.gemini/oauth_creds.json` | `CLI` |
 | ChatGPT · Codex | Up to two plan limits, such as 5-hour and weekly quotas, and reset countdowns | The latest quota report in local Codex session logs | — |
 
-For **ChatGPT · Codex**, the menu bar shows the first active limit. The panel shows up to two active limits and the time Codex recorded the report. Expired limits disappear. Refreshing rereads the logs. Run a task in Codex to generate new data.
+For **ChatGPT · Codex**, the menu bar shows the first limit in the panel. The panel shows up to two limits and the time Codex recorded the report. When a reported 5-hour limit resets, Usage assumes **100% left** until the next report. The countdown returns when Codex provides a new reset time. Other limits disappear when they expire. Refreshing rereads the logs. Run a task in Codex to generate a new report.
 
 ## Customize Usage
 

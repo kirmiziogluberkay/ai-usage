@@ -10,6 +10,24 @@ This file lists all changes to the project, version by version. Newest version f
 
 ---
 
+## [2.5.4] — 2026-12-21 · Açılır panelde daha büyük Gemini logosu (commit atılmadı)
+
+**Değişti**
+- Açılır paneldeki Gemini logosu merkez konumu korunarak 20 puntodan 26 puntoya büyütüldü (%30). Menü çubuğundaki simgeler ve paneldeki diğer logolar aynı kaldı.
+
+---
+
+## [2.5.3] — 2026-12-21 · ChatGPT’nin kullanılmamış 5 saatlik kotası ve metin görünümü (commit atılmadı)
+
+**Düzeltildi**
+- Codex raporundaki 5 saatlik kota sıfırlandığında menü çubuğunda ve panelde artık %100 kalan gösteriliyor. Yeni sıfırlanma saati bildirilene kadar geri sayım gizleniyor.
+- Codex kullanılmamış 5 saatlik kota için sıfırlanma saati vermediğinde haftalık yüzde de görünür kalıyor.
+
+**Değişti**
+- Kota görünümünün varsayılanı açıkça metin olarak tanımlandı. Ayarlardan halka görünümü seçilebiliyor.
+
+---
+
 ## [2.5.2] — 2026-12-21 · English user guide and consistent display formats (no commit)
 
 **Changed**

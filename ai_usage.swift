@@ -803,8 +803,8 @@ struct CodexSnapshot {
     struct Window: Decodable {
         let used_percent: Double
         let window_minutes: Int
-        let resets_at: TimeInterval
-        var reset: Date { Date(timeIntervalSince1970: resets_at) }
+        let resets_at: TimeInterval?
+        var reset: Date? { resets_at.map(Date.init(timeIntervalSince1970:)) }
         var remaining: Double { max(0, min(100, 100 - used_percent)) }
         var title: String {
             switch window_minutes {
@@ -833,7 +833,16 @@ struct CodexSnapshot {
 
     let date: Date
     let windows: [Window]
-    var active: [Window] { windows.filter { $0.reset > Date() } }
+
+    func displayWindows(at now: Date = Date()) -> [Window] {
+        windows.compactMap { window in
+            if let reset = window.reset, reset > now { return window }
+            // After a 5-hour reset, Codex won't report the next countdown until it is used.
+            guard window.window_minutes == 300,
+                  window.reset != nil || window.used_percent == 0 else { return nil }
+            return Window(used_percent: 0, window_minutes: 300, resets_at: nil)
+        }
+    }
 
     // Limit disk reads to recent tails. Decode only quota events, never message bodies.
     static func latest(in root: URL) -> CodexSnapshot? {
@@ -1762,7 +1771,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var chatRows: [QuotaView] = []
     var chatDate: NSTextField?
     var chatLimits: [CodexSnapshot.Window] {
-        chatSnapshot?.active ?? []
+        chatSnapshot?.displayWindows() ?? []
     }
 
     func startChatPolling() {
@@ -2089,10 +2098,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if chatEnabled {
-            for limit in chatLimits {
-                lines.append("ChatGPT · Codex \(limit.title): \(Int(limit.remaining.rounded()))% left · Resets \(dayFmt.string(from: limit.reset))")
+            let limits = chatLimits
+            for limit in limits {
+                let reset = limit.reset.map { " · Resets \(dayFmt.string(from: $0))" } ?? ""
+                lines.append("ChatGPT · Codex \(limit.title): \(Int(limit.remaining.rounded()))% left\(reset)")
             }
-            if chatLimits.isEmpty { lines.append("ChatGPT: Use Codex to refresh limits") }
+            if limits.isEmpty { lines.append("ChatGPT: Use Codex to refresh limits") }
         }
         statusItem.button?.toolTip = lines.joined(separator: "\n")
     }
@@ -2348,10 +2359,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let W = UsagePanel.W, H = UsagePanel.H
         let cream = NSColor(red: 0.96, green: 0.92, blue: 0.82, alpha: 1)
 
-        func section(top: CGFloat, title: String, image: NSImage?, first: String, second: String)
+        func section(top: CGFloat, title: String, image: NSImage?, iconSize: CGFloat = 20, first: String, second: String)
             -> (QuotaView, QuotaView, NSTextField) {
             if top < H { v.addSubview(line(x: 20, y: top, w: W - 40)) }
-            let icon = NSImageView(frame: NSRect(x: 20, y: top - 28, width: 20, height: 20))
+            let icon = NSImageView(frame: NSRect(x: 30 - iconSize / 2, y: top - 18 - iconSize / 2,
+                                                 width: iconSize, height: iconSize))
             icon.image = image
             v.addSubview(icon)
             let header = lbl(title, size: 13, weight: .semibold, color: cream)
@@ -2420,8 +2432,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         if geminiEnabled {
             let cli = geminiSource == .cli
+            let geminiIconSize: CGFloat = 26
             (geminiPrimaryRing, geminiSecondaryRing, geminiTimeLabel) = section(
-                top: footerH + chatH + geminiH, title: "Gemini", image: AILogo.image(for: "gemini", size: 20),
+                top: footerH + chatH + geminiH, title: "Gemini",
+                image: AILogo.image(for: "gemini", size: geminiIconSize), iconSize: geminiIconSize,
                 first: cli ? "PRO QUOTA" : "5-HOUR LIMIT", second: cli ? "FLASH QUOTA" : "WEEKLY LIMIT")
             let badge = lbl(geminiSource.badge, size: 9, weight: .semibold, color: .lightGray)
             badge.frame = NSRect(x: 105, y: footerH + chatH + geminiH - 26, width: 54, height: 14)
@@ -2649,6 +2663,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
 // MARK: - Entry Point
 
+UserDefaults.standard.register(defaults: [kShowRings: false])
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

@@ -11,9 +11,9 @@
     <key>CFBundleIdentifier</key>
     <string>io.github.kirmiziogluberkay.aiusage</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.5.2</string>
+    <string>2.5.4</string>
     <key>CFBundleVersion</key>
-    <string>2.5.2</string>
+    <string>2.5.4</string>
     <key>CFBundleExecutable</key>
     <string>Usage</string>
     <key>CFBundleIconFile</key>
